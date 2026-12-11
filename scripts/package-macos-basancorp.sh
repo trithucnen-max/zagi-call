@@ -38,7 +38,7 @@ for sz in 16 32 128 256 512; do
   sz2=$((sz * 2))
   sips -z "$sz2" "$sz2" assets/zagi-call.png --out "$ICONSET/icon_${sz}x${sz}@2x.png" >/dev/null
 done
-iconutil -c icns "$ICONSET" -o "$APP_DIR/Contents/Resources/Zagi Call.icns"
+iconutil -c icns "$ICONSET" -o "$APP_DIR/Contents/Resources/ZagiCall.icns"
 rm -rf "$ICONSET"
 
 OPUS_DYLIB="$(otool -L "$BIN" | awk '/libopus.*\.dylib/ {print $1; exit}')"
@@ -59,7 +59,7 @@ cat > "$APP_DIR/Contents/Info.plist" <<EOF
   <key>CFBundleDisplayName</key><string>Zagi Call</string>
   <key>CFBundleIdentifier</key><string>com.basancorp.ZagiCall</string>
   <key>CFBundleExecutable</key><string>zagi-call</string>
-  <key>CFBundleIconFile</key><string>Zagi Call</string>
+  <key>CFBundleIconFile</key><string>ZagiCall</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
   <key>NSHumanReadableCopyright</key><string>Copyright © 2026 Basancorp. All rights reserved.</string>
