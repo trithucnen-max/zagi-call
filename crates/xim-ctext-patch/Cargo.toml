@@ -1,0 +1,16 @@
+[workspace]
+
+[package]
+edition = "2018"
+name = "xim-ctext"
+version = "0.3.0"
+authors = ["Riey <creeper844@gmail.com>", "Basancorp"]
+description = "X11 Compound Text en/decoder (patched for full UTF-8, ISO-8859-1, and Extended Segment Vietnamese IME support)"
+license = "MIT"
+
+[dependencies]
+encoding_rs = "0.8.28"
+
+[features]
+default = ["std"]
+std = []

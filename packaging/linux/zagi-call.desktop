@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Zagi Call
+GenericName=Zalo Messaging Client
+Comment=Lightweight native Rust desktop client for Zalo by Basancorp
+Exec=zagi-call %U
+Icon=zagi-call
+Terminal=false
+Categories=Network;InstantMessaging;Chat;
+Keywords=zalo;zagi;zagi-call;basancorp;chat;messaging;call;
+StartupNotify=true
+StartupWMClass=zagi-call
+X-GNOME-UsesNotifications=true

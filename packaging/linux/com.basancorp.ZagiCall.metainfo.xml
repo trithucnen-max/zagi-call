@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.basancorp.ZagiCall</id>
+  <name>Zagi Call</name>
+  <summary>Lightweight native Rust desktop client for Zalo by Basancorp</summary>
+  <metadata_license>GPL-3.0-only</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <developer id="com.basancorp">
+    <name>Basancorp</name>
+  </developer>
+  <description>
+    <p>
+      Zagi Call by Basancorp is a native 120Hz GPU-accelerated Rust desktop client for Zalo
+      built on GPUI, featuring 1-1 and group audio/video calls, full sync-v2
+      history synchronization, ZStyle/RTF rendering, interactive group polls, and
+      floating incoming call alerts.
+    </p>
+  </description>
+  <launchable type="desktop-id">zagi-call.desktop</launchable>
+  <provides>
+    <binary>zagi-call</binary>
+  </provides>
+  <categories>
+    <category>Network</category>
+    <category>InstantMessaging</category>
+  </categories>
+</component>

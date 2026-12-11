@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Zagi Call · Ứng dụng nhắn tin máy tính viết thuần bằng Rust &amp; GPUI</title>
+  <meta name="description" content="Zagi Call là ứng dụng nhắn tin máy tính viết mới từ gốc bằng Rust và GPUI cho Windows, macOS và Linux: giao diện Sáng & Tối tinh tế, gọi đầy đủ từ 1:1 tới hội thoại nhóm, 3 lớp bảo vệ riêng tư, lưu tin thu hồi và tự động cập nhật." />
+  <meta name="theme-color" content="#eef3f9" />
+  <link rel="icon" type="image/png" href="./assets/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="preload" as="image" href="./assets/scenes/bg_s1.webp" imagesrcset="./assets/scenes/bg_s1_sm.webp 860w, ./assets/scenes/bg_s1.webp 1344w" imagesizes="100vw" type="image/webp" />
+  <link rel="preload" as="image" href="./assets/components/comp_s1.webp" type="image/webp" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="site-nav" id="siteNav">
+    <div class="nav-inner">
+      <a href="#top" class="brand-link" data-jump="0" aria-label="Zagi Call đầu trang">
+        <img src="./assets/zagi-call-logo.webp" alt="Biểu trưng Zagi Call" width="36" height="36" class="brand-logo" />
+        <span class="brand-name">Zagi Call</span>
+      </a>
+      <nav class="nav-links" aria-label="Điều hướng chính">
+        <a href="#infinityTrack" data-jump="0">Tổng quan</a>
+        <a href="#infinityTrack" data-jump="1">Nghe &amp; Gọi</a>
+        <a href="#infinityTrack" data-jump="2">Nhắn tin</a>
+        <a href="#infinityTrack" data-jump="3">Riêng tư</a>
+        <a href="#infinityTrack" data-jump="4">Tiện ích</a>
+        <a href="#craft">So sánh</a>
+        <a href="https://github.com/basancorp/zagi-call" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        <a href="#download" class="btn-primary btn-sm" id="navDownloadBtn">
+          <span>Tải về ngay!</span>
+          <svg class="btn-icon-shift" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Content-First 5-Chapter Stage -->
+    <section class="infinity-track" id="infinityTrack" aria-label="Điểm nổi bật của Zagi Call">
+      <div class="infinity-viewport" id="infinityViewport">
+
+        <!-- Chapter 1: Core Hook + Light/Dark UI Polish -->
+        <article class="chapter-stage is-active" id="ch1Stage" data-chapter="0" style="z-index: 60;">
+          <img src="./assets/scenes/bg_s1.webp" srcset="./assets/scenes/bg_s1_sm.webp 860w, ./assets/scenes/bg_s1.webp 1344w" sizes="100vw" alt="" width="1344" height="756" class="room-plate" id="ch1Bg" decoding="async" />
+          <div class="room-veil" aria-hidden="true"></div>
+
+          <div class="interleaved-plane" id="ch1Plane">
+            <div class="plane-grid plane-hero">
+              <div class="type-card" id="ch1Text">
+                <p class="eyebrow">Pure Rust · GPUI · Đa nền tảng</p>
+                <h1>Ứng dụng nhắn tin máy tính viết mới từ gốc bằng Rust</h1>
+                <ul class="hook-list">
+                  <li><strong>App gốc &amp; wrapper quá nặng</strong>, mở kho dữ liệu lớn ăn tới 1.5–1.8 GB RAM</li>
+                  <li><strong>Bản Web thiếu tính năng</strong>, bất tiện khi xử lý công việc liên tục</li>
+                  <li><strong>Các bản port thường chỉ đơn nền tảng</strong>, hoặc phải đánh đổi giao diện &amp; độ đầy đủ tính năng</li>
+                </ul>
+                <p class="hook-summary">Giao diện Sáng · Tối · Theo hệ thống tinh tế, chăm chút mượt mà tới từng cú click và hiệu ứng chuyển động</p>
+
+                <div class="feature-badges" aria-label="Điểm cốt lõi">
+                  <div class="f-badge">
+                    <span class="f-badge-icon" aria-hidden="true">
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/></svg>
+                    </span>
+                    <span>Theme Sáng · Tối · Hệ thống</span>
+                  </div>
+                  <div class="f-badge">
+                    <span class="f-badge-icon" aria-hidden="true">
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                    </span>
+                    <span>Windows · macOS · Linux</span>
+                  </div>
+                </div>
+
+                <div class="cta-row">
+                  <a href="#download" class="btn-primary btn-hero" id="heroDownloadBtn">
+                    <span>Tải về ngay!</span>
+                    <svg class="btn-icon-shift" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg>
+                  </a>
+                  <a href="https://github.com/basancorp/zagi-call" target="_blank" rel="noopener noreferrer" class="btn-ghost btn-hero">
+                    <span>Mã nguồn GitHub</span>
+                    <svg class="btn-icon-nudge" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+                  </a>
+                </div>
+              </div>
+
+              <figure class="ui-showcase" id="ch1Ui">
+                <picture>
+                  <source media="(max-width: 767px)" srcset="./assets/components/comp_s1_sm.webp" width="900" height="591" type="image/webp" />
+                  <img src="./assets/components/comp_s1.webp" alt="Ảnh chụp thật giao diện Sáng và bảng thiết lập chế độ Tối của Zagi Call" width="1280" height="840" decoding="async" />
+                </picture>
+              </figure>
+            </div>
+          </div>
+
+          <img src="./assets/props/prop_keyboard.webp" srcset="./assets/props/prop_keyboard_sm.webp 380w, ./assets/props/prop_keyboard.webp 680w" sizes="(max-width: 767px) 120px, 230px" alt="" width="680" height="356" class="scene-prop prop-fg prop-corner-left" id="ch1FgL" decoding="async" />
+          <img src="./assets/props/prop_notebook_mug.webp" srcset="./assets/props/prop_notebook_mug_sm.webp 380w, ./assets/props/prop_notebook_mug.webp 680w" sizes="(max-width: 767px) 115px, 210px" alt="" width="680" height="470" class="scene-prop prop-fg prop-corner-right" id="ch1FgR" decoding="async" />
+        </article>
+
+        <!-- Chapter 2: Full Call 1:1 to Group Call + Screen Share -->
+        <article class="chapter-stage" id="ch2Stage" data-chapter="1" style="z-index: 50;">
+          <img src="./assets/scenes/bg_s3.webp" srcset="./assets/scenes/bg_s3_sm.webp 860w, ./assets/scenes/bg_s3.webp 1344w" sizes="100vw" alt="" width="1344" height="756" class="room-plate" id="ch2Bg" decoding="async" />
+          <div class="room-veil" aria-hidden="true"></div>
+
+          <div class="interleaved-plane" id="ch2Plane">
+            <div class="plane-grid plane-reverse plane-utilities">
+              <div class="type-card type-card-utilities" id="ch2Text">
+                <h2>Gọi đầy đủ từ 1:1 tới hội thoại nhóm, phản hồi nhanh khi bận</h2>
+                <div class="util-tabs" role="tablist" aria-label="Chọn trải nghiệm nghe gọi">
+                  <button type="button" class="call-tab util-tab is-active" role="tab" aria-selected="true" data-call-tab="group">
+                    <strong>Gọi nhóm &amp; Chia sẻ màn hình</strong>
+                    <span>Cửa sổ gọi độc lập thuần Rust (Opus · H.264 · SRTP), quản lý thiết bị &amp; thành viên</span>
+                  </button>
+                  <button type="button" class="call-tab util-tab" role="tab" aria-selected="false" data-call-tab="incoming">
+                    <strong>Gọi 1:1 &amp; Từ chối gửi tin nhắn nhanh</strong>
+                    <span>Rê chuột vào nút Từ chối để mở popover chọn gửi ngay câu trả lời mẫu</span>
+                  </button>
+                  <button type="button" class="call-tab util-tab" role="tab" aria-selected="false" data-call-tab="pill">
+                    <strong>Popover cuộc gọi gọn trong chat</strong>
+                    <span>Tab nổi neo mép phải kéo thả tự do, vừa nhắn tin vừa tắt micro hoặc kết thúc</span>
+                  </button>
+                  <button type="button" class="call-tab util-tab" role="tab" aria-selected="false" data-call-tab="setup">
+                    <strong>Cài đặt Phản hồi &amp; 12 Nhạc chuông</strong>
+                    <span>Tùy chỉnh 5 câu trả lời mẫu cùng 12 nhạc chuông cuộc gọi và 14 âm thông báo</span>
+                  </button>
+                </div>
+              </div>
+
+              <figure class="ui-showcase util-showcase" id="ch2Ui">
+                <div class="util-preview-shell">
+                  <div class="util-preview-head">
+                    <strong id="callTabTitle">Gọi nhóm &amp; Chia sẻ màn hình</strong>
+                    <span class="t-pill t-pill-blue" id="callTabBadge">Pure Rust · Opus · H.264 · SRTP</span>
+                  </div>
+                  <div class="util-preview-img-wrap">
+                    <img id="callTabImg" src="./assets/calls/call_group.webp" srcset="./assets/calls/call_group_sm.webp 880w, ./assets/calls/call_group.webp 1320w" sizes="(max-width: 767px) 92vw, 760px" alt="Cửa sổ gọi nhóm và chia sẻ màn hình thuần Rust của Zagi Call" decoding="async" />
+                  </div>
+                  <p class="util-preview-desc" id="callTabDesc">Hỗ trợ trọn vẹn gọi thoại, gọi video 1:1 và hội thoại nhóm nhiều người kèm chia sẻ màn hình 1080p, chọn thiết bị âm thanh/camera ngay trong cuộc gọi.</p>
+                </div>
+              </figure>
+            </div>
+          </div>
+
+          <img src="./assets/props/prop_speakerphone.webp" srcset="./assets/props/prop_speakerphone_sm.webp 380w, ./assets/props/prop_speakerphone.webp 680w" sizes="(max-width: 767px) 115px, 210px" alt="" width="680" height="493" class="scene-prop prop-fg prop-corner-left" id="ch2FgL" decoding="async" />
+          <img src="./assets/props/prop_headset.webp" srcset="./assets/props/prop_headset_sm.webp 334w, ./assets/props/prop_headset.webp 598w" sizes="(max-width: 767px) 110px, 200px" alt="" width="598" height="680" class="scene-prop prop-fg prop-corner-right" id="ch2FgR" decoding="async" />
+        </article>
+
+        <!-- Chapter 3: Rich Messaging, ZNS, Batch Media & Unaccented Search -->
+        <article class="chapter-stage" id="ch3Stage" data-chapter="2" style="z-index: 40;">
+          <img src="./assets/scenes/bg_s2.webp" srcset="./assets/scenes/bg_s2_sm.webp 860w, ./assets/scenes/bg_s2.webp 1344w" sizes="100vw" alt="" width="1344" height="756" class="room-plate" id="ch3Bg" decoding="async" />
+          <div class="room-veil" aria-hidden="true"></div>
+
+          <div class="interleaved-plane" id="ch3Plane">
+            <div class="plane-grid">
+              <div class="type-card" id="ch3Text">
+                <h2>Nhắn tin giàu tương tác, định dạng đẹp và tìm kiếm tức thì</h2>
+                <ul class="hook-list">
+                  <li><strong>Thanh định dạng chữ (Aa)</strong>, tùy biến kéo thả <strong>thanh cảm xúc 8/8</strong> và gợi ý sticker tự động khi gõ</li>
+                  <li>Hiển thị chuẩn thẻ ZNS/OA, tạo bình chọn tương tự chỉ 1 click và tải·xóa nguyên cụm ảnh video</li>
+                  <li>Trình xem ảnh toàn màn hình mượt mà cùng tìm kiếm không dấu ngoại tuyến dưới 50 ms</li>
+                </ul>
+
+                <div class="feature-badges" aria-label="Tính năng nhắn tin">
+                  <div class="f-badge">
+                    <span class="f-badge-icon" aria-hidden="true">
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg>
+                    </span>
+                    <span>Định dạng Aa &amp; Sticker</span>
+                  </div>
+                  <div class="f-badge">
+                    <span class="f-badge-icon" aria-hidden="true">
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+                    </span>
+                    <span>Thanh cảm xúc 8/8</span>
+                  </div>
+                  <div class="f-badge">
+                    <span class="f-badge-icon" aria-hidden="true">
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    </span>
+                    <span>Tìm không dấu FTS5</span>
+                  </div>
+                </div>
+              </div>
+
+              <figure class="ui-showcase" id="ch3Ui">
+                <picture>
+                  <source media="(max-width: 767px)" srcset="./assets/components/comp_s3_sm.webp" width="900" height="544" type="image/webp" />
+                  <img src="./assets/components/comp_s3.webp" alt="Ảnh chụp thật bộ chọn Sticker, thanh định dạng chữ Aa, gợi ý sticker và bảng tùy biến 8 cảm xúc kéo thả trên Zagi Call" width="1260" height="761" decoding="async" />
+                </picture>
+              </figure>
+            </div>
+          </div>
+
+          <img src="./assets/props/prop_sprint_tablet.webp" srcset="./assets/props/prop_sprint_tablet_sm.webp 380w, ./assets/props/prop_sprint_tablet.webp 680w" sizes="(max-width: 767px) 115px, 210px" alt="" width="680" height="542" class="scene-prop prop-fg prop-corner-left" id="ch3FgL" decoding="async" />
+          <img src="./assets/props/prop_notebook_mug.webp" srcset="./assets/props/prop_notebook_mug_sm.webp 380w, ./assets/props/prop_notebook_mug.webp 680w" sizes="(max-width: 767px) 110px, 205px" alt="" width="680" height="470" class="scene-prop prop-fg prop-corner-right" id="ch3FgR" decoding="async" />
+        </article>
+
+        <!-- Chapter 4: Privacy Blockers (Typing, Delivered, Seen) + Anti-Recall + Silent Leave -->
+        <article class="chapter-stage" id="ch4Stage" data-chapter="3" style="z-index: 30;">
+          <img src="./assets/scenes/bg_s4.webp" srcset="./assets/scenes/bg_s4_sm.webp 860w, ./assets/scenes/bg_s4.webp 1344w" sizes="100vw" alt="" width="1344" height="756" class="room-plate" id="ch4Bg" decoding="async" />
+          <div class="room-veil" aria-hidden="true"></div>
+
+          <div class="interleaved-plane" id="ch4Plane">
+            <div class="plane-grid plane-reverse">
+              <div class="type-card" id="ch4Text">
+                <h2>3 lớp bảo vệ riêng tư và kho lưu tin nhắn đã thu hồi</h2>
+                <ul class="hook-list">
+                  <li><strong>Chặn trạng thái Đang soạn tin, Đã nhận và Đã xem</strong> độc lập trên máy tính</li>
+                  <li><strong>Tab Tin nhắn thu hồi chuyên biệt</strong>: lọc Văn bản, Ảnh/Video, Tệp và xem lại nội dung gốc ngay trong chat</li>
+                  <li>Ẩn nội dung tin nhắn trên thông báo desktop để bảo vệ màn hình nơi công sở</li>
+                </ul>
+
+                <div class="feature-badges" aria-label="Quyền riêng tư và chống thu hồi">
+                  <div class="f-badge">
+                    <span class="f-badge-icon" aria-hidden="true">
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                    </span>
+                    <span>Chặn Đang soạn · Đã nhận · Đã xem</span>
+                  </div>
+                  <div class="f-badge">
+                    <span class="f-badge-icon" aria-hidden="true">
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+                    </span>
+                    <span>Kho tin nhắn thu hồi</span>
+                  </div>
+                </div>
+              </div>
+
+              <figure class="ui-showcase" id="ch4Ui">
+                <picture>
+                  <source media="(max-width: 767px)" srcset="./assets/components/comp_s4_sm.webp" width="900" height="584" type="image/webp" />
+                  <img src="./assets/components/comp_s4.webp" alt="Ảnh chụp thật tab Tin nhắn thu hồi kèm bảng 3 lớp bảo vệ riêng tư ẩn Đang soạn, Đã nhận và Đã xem trên Zagi Call" width="1280" height="830" decoding="async" />
+                </picture>
+              </figure>
+            </div>
+          </div>
+
+          <img src="./assets/props/prop_plant.webp" srcset="./assets/props/prop_plant_sm.webp 281w, ./assets/props/prop_plant.webp 503w" sizes="(max-width: 767px) 110px, 190px" alt="" width="503" height="680" class="scene-prop prop-fg prop-corner-left" id="ch4FgL" decoding="async" />
+          <img src="./assets/props/prop_desk_tray.webp" srcset="./assets/props/prop_desk_tray_sm.webp 380w, ./assets/props/prop_desk_tray.webp 680w" sizes="(max-width: 767px) 115px, 215px" alt="" width="680" height="619" class="scene-prop prop-fg prop-corner-right" id="ch4FgR" decoding="async" />
+        </article>
+
+        <!-- Chapter 5: Interactive Real-App Utilities Showcase -->
+        <article class="chapter-stage" id="ch5Stage" data-chapter="4" style="z-index: 20;">
+          <img src="./assets/scenes/bg_s1.webp" srcset="./assets/scenes/bg_s1_sm.webp 860w, ./assets/scenes/bg_s1.webp 1344w" sizes="100vw" alt="" width="1344" height="756" class="room-plate" id="ch5Bg" decoding="async" />
+          <div class="room-veil" aria-hidden="true"></div>
+
+          <div class="interleaved-plane" id="ch5Plane">
+            <div class="plane-grid plane-utilities">
+              <div class="type-card type-card-utilities" id="ch5Text">
+                <h2>Tiện ích quản lý gọn việc làm sẵn trong ứng dụng</h2>
+                <div class="util-tabs" role="tablist" aria-label="Chọn tiện ích xem ảnh thật">
+                  <button type="button" class="util-tab is-active" role="tab" aria-selected="true" data-gal="storage">
+                    <strong>Quản lý dữ liệu &amp; dung lượng</strong>
+                    <span>Dọn hàng GB cache ảnh và tệp theo hội thoại, giữ nguyên tin nhắn DB</span>
+                  </button>
+                  <button type="button" class="util-tab" role="tab" aria-selected="false" data-gal="groups">
+                    <strong>Quản lý nhóm &amp; rời nhóm im lặng</strong>
+                    <span>Lọc nhóm im ắng &gt; 3 tháng, &gt; 6 tháng hoặc 0 tin để rời hàng loạt</span>
+                  </button>
+                  <button type="button" class="util-tab" role="tab" aria-selected="false" data-gal="friends">
+                    <strong>Quản lý bạn bè &amp; tương tác</strong>
+                    <span>Thống kê liên hệ lâu không nhắn, lọc theo nhãn màu dọn danh bạ gọn</span>
+                  </button>
+                  <button type="button" class="util-tab" role="tab" aria-selected="false" data-gal="polls">
+                    <strong>Tạo bình chọn tương tự 1 click</strong>
+                    <span>Nhân bản nhanh bình chọn đặt cơm trưa, lịch họp ngay từ khung ghim</span>
+                  </button>
+                  <button type="button" class="util-tab" role="tab" aria-selected="false" data-gal="lightbox">
+                    <strong>Trình xem ảnh toàn màn hình</strong>
+                    <span>Dải thumbnail cuộn nhanh, thu phóng 100%, xoay và tải về tức thì</span>
+                  </button>
+                </div>
+              </div>
+
+              <figure class="ui-showcase util-showcase" id="ch5Ui">
+                <div class="util-preview-shell">
+                  <div class="util-preview-head">
+                    <strong id="galTitle">Quản lý dữ liệu &amp; dung lượng</strong>
+                    <span class="t-pill t-pill-blue">Ảnh chụp thực tế GPUI</span>
+                  </div>
+                  <div class="util-preview-img-wrap">
+                    <img id="galImg" src="./assets/gallery/gal_storage.webp" srcset="./assets/gallery/gal_storage_sm.webp 640w, ./assets/gallery/gal_storage.webp 773w" sizes="(max-width: 767px) 90vw, 680px" alt="Ảnh chụp thật giao diện Quản lý dữ liệu và dung lượng của Zagi Call" loading="lazy" decoding="async" />
+                  </div>
+                  <p class="util-preview-desc" id="galDesc">Phân tách rõ dung lượng tệp hội thoại, cache ảnh xem trước và cơ sở dữ liệu tin nhắn. Dọn sạch bộ nhớ đệm mà không mất lịch sử trò chuyện.</p>
+                </div>
+              </figure>
+            </div>
+          </div>
+
+          <img src="./assets/props/prop_desk_tray.webp" srcset="./assets/props/prop_desk_tray_sm.webp 380w, ./assets/props/prop_desk_tray.webp 680w" sizes="(max-width: 767px) 110px, 200px" alt="" width="680" height="619" class="scene-prop prop-fg prop-corner-left" id="ch5FgL" decoding="async" />
+          <img src="./assets/props/prop_sprint_tablet.webp" srcset="./assets/props/prop_sprint_tablet_sm.webp 380w, ./assets/props/prop_sprint_tablet.webp 680w" sizes="(max-width: 767px) 110px, 200px" alt="" width="680" height="542" class="scene-prop prop-fg prop-corner-right" id="ch5FgR" decoding="async" />
+        </article>
+
+        <!-- Chapter 6: Phone History Sync & Concise Auto-Update -->
+        <article class="chapter-stage" id="ch6Stage" data-chapter="5" style="z-index: 10;">
+          <img src="./assets/scenes/bg_s5.webp" srcset="./assets/scenes/bg_s5_sm.webp 860w, ./assets/scenes/bg_s5.webp 1344w" sizes="100vw" alt="" width="1344" height="756" class="room-plate" id="ch6Bg" decoding="async" />
+          <div class="room-veil" aria-hidden="true"></div>
+
+          <div class="interleaved-plane" id="ch6Plane">
+            <div class="plane-grid plane-reverse">
+              <div class="type-card" id="ch6Text">
+                <h2>Đồng bộ lịch sử điện thoại, tự động cập nhật gọn nhẹ</h2>
+                <ul class="hook-list">
+                  <li><strong>Đồng bộ tin nhắn từ điện thoại</strong> qua 3 bước rõ ràng, lấy đủ hàng trăm hội thoại trong một phiên</li>
+                  <li>Tự phát hiện và cập nhật phiên bản mới ngay trong mục Hệ thống, kèm bộ phím tắt nhanh</li>
+                  <li>Mã hóa dữ liệu SQLCipher tại chỗ gắn khóa hệ điều hành, đồng bộ trải nghiệm Windows · macOS · Linux</li>
+                </ul>
+
+                <div class="feature-badges" aria-label="Đồng bộ và cập nhật">
+                  <div class="f-badge">
+                    <span class="f-badge-icon" aria-hidden="true">
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                    </span>
+                    <span>Đồng bộ điện thoại</span>
+                  </div>
+                  <div class="f-badge">
+                    <span class="f-badge-icon" aria-hidden="true">
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+                    </span>
+                    <span>Tự động cập nhật</span>
+                  </div>
+                  <div class="f-badge">
+                    <span class="f-badge-icon" aria-hidden="true">
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    </span>
+                    <span>SQLCipher · Ed25519</span>
+                  </div>
+                </div>
+
+                <div class="cta-row">
+                  <a href="#download" class="btn-primary">
+                    <span>Tải về ngay!</span>
+                    <svg class="btn-icon-shift" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg>
+                  </a>
+                </div>
+              </div>
+
+              <figure class="ui-showcase" id="ch6Ui">
+                <picture>
+                  <source media="(max-width: 767px)" srcset="./assets/components/comp_s5_sm.webp" width="900" height="549" type="image/webp" />
+                  <img src="./assets/components/comp_s5.webp" alt="Ảnh chụp thật mục Hệ thống tự động cập nhật và hộp thoại Đồng bộ tin nhắn từ điện thoại đạt 100% trên Zagi Call" width="1240" height="756" decoding="async" />
+                </picture>
+              </figure>
+            </div>
+          </div>
+
+          <img src="./assets/props/prop_security_hub.webp" srcset="./assets/props/prop_security_hub_sm.webp 380w, ./assets/props/prop_security_hub.webp 680w" sizes="(max-width: 767px) 115px, 210px" alt="" width="680" height="546" class="scene-prop prop-fg prop-corner-left" id="ch6FgL" decoding="async" />
+          <img src="./assets/props/prop_keyboard.webp" srcset="./assets/props/prop_keyboard_sm.webp 380w, ./assets/props/prop_keyboard.webp 680w" sizes="(max-width: 767px) 120px, 225px" alt="" width="680" height="356" class="scene-prop prop-fg prop-corner-right" id="ch6FgR" decoding="async" />
+        </article>
+
+        <!-- Decisive Single-Motion Bottom Dock with GPU Sliding Pill Indicator -->
+        <aside class="stage-hud" id="stageHud" aria-label="Điều khiển chuyển cảnh">
+          <div class="hud-dots" id="hudDotsWrap" role="tablist" aria-label="Danh sách phân cảnh">
+            <span class="hud-slider" id="hudSlider" aria-hidden="true"></span>
+            <button type="button" class="hud-dot is-active" data-slide="0" aria-label="Cảnh 1: Tổng quan">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              <span>Tổng quan</span>
+            </button>
+            <button type="button" class="hud-dot" data-slide="1" aria-label="Cảnh 2: Nghe và Gọi">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m22 8-6 4 6 4V8Z"/></svg>
+              <span>Nghe &amp; Gọi</span>
+            </button>
+            <button type="button" class="hud-dot" data-slide="2" aria-label="Cảnh 3: Nhắn tin">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H7l-4 3V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8Z"/></svg>
+              <span>Nhắn tin</span>
+            </button>
+            <button type="button" class="hud-dot" data-slide="3" aria-label="Cảnh 4: Riêng tư">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              <span>Riêng tư</span>
+            </button>
+            <button type="button" class="hud-dot" data-slide="4" aria-label="Cảnh 5: Tiện ích">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+              <span>Tiện ích</span>
+            </button>
+            <button type="button" class="hud-dot" data-slide="5" aria-label="Cảnh 6: Cập nhật">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+              <span>Cập nhật</span>
+            </button>
+          </div>
+          <div class="hud-controls">
+            <button type="button" class="hud-btn" id="prevSlideBtn" aria-label="Cảnh trước" title="Cảnh trước (Phím lên)">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
+            </button>
+            <button type="button" class="hud-btn" id="nextSlideBtn" aria-label="Cảnh tiếp" title="Cảnh tiếp (Phím xuống)">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+          </div>
+        </aside>
+
+      </div>
+    </section>
+
+    <!-- Technical Comparison Charts & Pure-Rust Architecture Diagrams -->
+    <section class="craft-section" id="craft">
+      <div class="section-shell">
+        <header class="section-head">
+          <p class="eyebrow">So sánh &amp; Kiến trúc</p>
+          <h2>Khác biệt thực tế từ kiến trúc thuần Rust</h2>
+          <p>Không nhúng Chromium hay bọc WebView. Toàn bộ giao diện, luồng đồng bộ và engine nghe gọi vận hành trong một tệp thực thi gọn nhẹ.</p>
+        </header>
+
+        <div class="bento-grid">
+          <!-- Cell 1: Real Vector Benchmark Bar Chart & Feature Matrix -->
+          <article class="bento-card bento-wide">
+            <div class="bento-media tech-panel">
+              <div class="chart-card">
+                <div class="chart-head">
+                  <strong>Mức chiếm dụng RAM trên kho dữ liệu lớn</strong>
+                  <span class="t-pill t-pill-ok">Nhẹ hơn ~6 lần</span>
+                </div>
+                <div class="bar-group">
+                  <div class="bar-row">
+                    <div class="bar-label">
+                      <strong class="is-accent">Zagi Call (Pure Rust · GPUI)</strong>
+                      <strong class="is-accent">~270 MB</strong>
+                    </div>
+                    <div class="bar-track"><span class="bar-fill bar-zagi-call" style="width: 16%;"></span></div>
+                  </div>
+                  <div class="bar-row">
+                    <div class="bar-label">
+                      <span>Bản Web (Tab trình duyệt + bộ nhớ đệm)</span>
+                      <strong>~550 – 800 MB</strong>
+                    </div>
+                    <div class="bar-track"><span class="bar-fill bar-port" style="width: 44%;"></span></div>
+                  </div>
+                  <div class="bar-row">
+                    <div class="bar-label">
+                      <span>App gốc / Wrapper (Electron · Chromium)</span>
+                      <strong>1.5 – 1.8 GB</strong>
+                    </div>
+                    <div class="bar-track"><span class="bar-fill bar-stock" style="width: 96%;"></span></div>
+                  </div>
+                </div>
+                <p class="chart-footnote">Đo trên kho lịch sử &amp; media dung lượng lớn. Một số bản port tối giản có thể ăn ít RAM hơn, nhưng thường chỉ hỗ trợ đơn nền tảng (Linux) hoặc đánh đổi độ trau chuốt GPU và bộ tính năng nâng cao.</p>
+              </div>
+
+              <div class="chart-card matrix-card">
+                <div class="matrix-row matrix-header">
+                  <span>Đối chiếu thực tế</span>
+                  <span class="is-accent">Zagi Call</span>
+                  <span>App gốc</span>
+                  <span>Bản Web</span>
+                </div>
+                <div class="matrix-row">
+                  <strong>Đa nền tảng (Win · macOS · Linux)</strong>
+                  <span><em class="t-pill t-pill-ok">Đầy đủ</em></span>
+                  <span><em class="t-pill t-pill-warn">Thiếu Linux</em></span>
+                  <span><em class="t-pill t-pill-muted">Trình duyệt</em></span>
+                </div>
+                <div class="matrix-row">
+                  <strong>Gọi 1:1, nhóm &amp; màn hình</strong>
+                  <span><em class="t-pill t-pill-ok">Đầy đủ</em></span>
+                  <span><em class="t-pill t-pill-ok">Đầy đủ</em></span>
+                  <span><em class="t-pill t-pill-muted">Hạn chế</em></span>
+                </div>
+                <div class="matrix-row">
+                  <strong>Chặn Đang soạn · Nhận · Xem</strong>
+                  <span><em class="t-pill t-pill-ok">Có sẵn</em></span>
+                  <span><em class="t-pill t-pill-muted">Không</em></span>
+                  <span><em class="t-pill t-pill-muted">Không</em></span>
+                </div>
+                <div class="matrix-row">
+                  <strong>Tìm không dấu ngoại tuyến</strong>
+                  <span><em class="t-pill t-pill-ok">&lt; 50 ms</em></span>
+                  <span><em class="t-pill t-pill-muted">Cơ bản</em></span>
+                  <span><em class="t-pill t-pill-muted">Không</em></span>
+                </div>
+              </div>
+            </div>
+            <div class="bento-body">
+              <h3>Nhẹ gánh tài nguyên, trọn vẹn tính năng</h3>
+              <p>Loại bỏ hoàn toàn lớp trình duyệt nhúng cồng kềnh để giữ mức ~270 MB ngay cả với kho lịch sử lớn (so với 1.5–1.8 GB ở app gốc hay wrapper), đồng thời duy trì giao diện GPU trau chuốt và đủ các tính năng từ nghe gọi nhóm tới quyền riêng tư nâng cao.</p>
+              <div class="metric-pair">
+                <div class="metric-box">
+                  <strong>~270 MB RAM</strong>
+                  <span>Trên dữ liệu lớn, nhẹ hơn ~6 lần app gốc (1.5–1.8 GB)</span>
+                </div>
+                <div class="metric-box">
+                  <strong>Tìm kiếm &lt; 50 ms</strong>
+                  <span>Chỉ mục FTS5 nội bộ tra cứu không dấu tức thì</span>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Cell 2: Vector Multi-Thread & Native Call Pipeline Schematic -->
+          <article class="bento-card bento-meeting">
+            <div class="bento-media tech-panel">
+              <div class="arch-top-bar">
+                <strong>Sơ đồ Tách luồng &amp; Nghe Gọi Thuần Rust</strong>
+                <span class="t-pill t-pill-blue">Single Binary</span>
+              </div>
+
+              <div class="chart-card arch-ui-node">
+                <div>
+                  <strong class="is-accent">Luồng Giao diện GPUI (GPU Direct Render)</strong>
+                  <p>Theme Sáng &amp; Tối · Mượt mà từng cú click &amp; animation</p>
+                </div>
+                <span class="t-pill t-pill-ok">0 ms nghẽn UI</span>
+              </div>
+
+              <div class="arch-bus" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v12"/><path d="m3 14 4-4 4 4"/><path d="M17 14V2"/><path d="m13 10 4 4 4-4"/></svg>
+                <span>Kênh bất đồng bộ Tokio tách toàn bộ I/O nặng khỏi luồng vẽ</span>
+              </div>
+
+              <div class="arch-modules">
+                <div class="arch-mod">
+                  <strong>Engine Nghe Gọi</strong>
+                  <span>Gọi 1:1 &amp; Họp nhóm</span>
+                  <span>UDP / SRTP · Opus</span>
+                  <span>H.264 &amp; Chia sẻ màn</span>
+                </div>
+                <div class="arch-mod">
+                  <strong>Đồng bộ &amp; Riêng tư</strong>
+                  <span>Chặn Đang soạn tin</span>
+                  <span>Chặn Đã nhận / Xem</span>
+                  <span>Giữ tin vừa thu hồi</span>
+                </div>
+                <div class="arch-mod">
+                  <strong>Lưu trữ Tại máy</strong>
+                  <span>SQLCipher AES-256</span>
+                  <span>Khóa OS Keyring</span>
+                  <span>FTS5 tìm không dấu</span>
+                </div>
+              </div>
+            </div>
+            <div class="bento-body">
+              <h3>Tách bạch luồng vẽ giao diện và xử lý nền</h3>
+              <p>Mọi thao tác SQLite, mạng, lọc quyền riêng tư và giải mã âm thanh, hình ảnh cuộc gọi đều chạy bất đồng bộ trên Tokio để từng cú click và chuyển động giao diện luôn mượt mà.</p>
+            </div>
+          </article>
+
+          <!-- Cell 3: Balanced Multi-Platform Engineering -->
+          <article class="bento-card bento-tinted">
+            <div class="bento-body">
+              <div class="bento-icon-badge" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+              </div>
+              <h3>Đa nền tảng chỉn chu trên cùng một nhân Rust</h3>
+              <p>Biên dịch trực tiếp xuống API đồ họa gốc (DirectX, Metal, Vulkan) của từng hệ điều hành để đảm bảo độ ổn định đồng đều trên mọi máy tính.</p>
+              <div class="security-pillars">
+                <div class="sec-pillar">
+                  <strong>Windows · DirectX GPUI</strong>
+                  <span>Tương thích Windows 10 (1903+) &amp; Windows 11 x64</span>
+                </div>
+                <div class="sec-pillar">
+                  <strong>macOS · Metal GPUI</strong>
+                  <span>Hỗ trợ mượt mà cả Apple Silicon và Intel</span>
+                </div>
+                <div class="sec-pillar">
+                  <strong>Linux · Vulkan GPUI</strong>
+                  <span>Vận hành trọn vẹn trên cả Wayland lẫn X11</span>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Clean Centered Multi-Platform Download Card -->
+    <section class="download-section" id="download">
+      <div class="section-shell">
+        <div class="download-deck">
+          <div class="download-main">
+            <div class="download-head">
+              <p class="eyebrow">Miễn phí · Mã nguồn mở GPL-3.0</p>
+              <h2>Tải về ngay!</h2>
+              <p class="download-lead" id="releaseMetaText">Chọn hệ điều hành để tải bản phát hành mới nhất từ GitHub Releases.</p>
+            </div>
+
+            <div class="os-switcher" role="tablist" aria-label="Chọn hệ điều hành">
+              <button type="button" class="os-tab is-selected" role="tab" aria-selected="true" data-os-tab="windows">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg>
+                <span>Windows</span>
+              </button>
+              <button type="button" class="os-tab" role="tab" aria-selected="false" data-os-tab="macos">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1.5 0 2.7-1 3-2-1.4.2-2.7 1.1-3 2Z"/><path d="M17.5 12.6c0-2.1 1.7-3.1 1.8-3.2-1-1.4-2.5-1.6-3-1.7-1.3-.1-2.5.8-3.2.8-.7 0-1.7-.8-2.8-.8-1.5 0-2.8.9-3.6 2.2-1.5 2.7-.4 6.6 1.1 8.8.7 1.1 1.6 2.2 2.7 2.2 1.1 0 1.5-.7 2.8-.7s1.7.7 2.8.7c1.2 0 1.9-1.1 2.6-2.1.8-1.2 1.2-2.4 1.2-2.5-.1 0-2.4-.9-2.4-3.7Z"/></svg>
+                <span>macOS</span>
+              </button>
+              <button type="button" class="os-tab" role="tab" aria-selected="false" data-os-tab="linux">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><line x1="8" y1="20" x2="16" y2="20"/><line x1="12" y1="16" x2="12" y2="20"/></svg>
+                <span>Linux</span>
+              </button>
+            </div>
+
+            <div class="os-detail-panel" id="osDetailPanel">
+              <div class="os-spec-head">
+                <strong id="osArchTitle">10 / 11 x64 · DirectX GPUI</strong>
+                <span class="os-detect-chip" id="osDetectBadge">Hệ điều hành của bạn</span>
+              </div>
+
+              <div class="cta-row download-cta-row">
+                <a href="https://github.com/basancorp/zagi-call/releases/latest" class="btn-primary btn-lg" id="primaryOsDownload" target="_blank" rel="noopener noreferrer">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg>
+                  <span id="primaryOsLabel">Tải về ngay!</span>
+                </a>
+                <a href="https://github.com/basancorp/zagi-call/releases" class="btn-ghost" target="_blank" rel="noopener noreferrer">
+                  <span>GitHub Releases</span>
+                  <svg class="btn-icon-nudge" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+                </a>
+              </div>
+
+              <div class="os-panel-foot">
+                <div class="pkg-format-row" id="activePkgLinks" aria-label="Định dạng tệp tải về">
+                  <a href="https://github.com/basancorp/zagi-call/releases/latest" class="pkg-pill" target="_blank" rel="noopener noreferrer">.exe</a>
+                  <a href="https://github.com/basancorp/zagi-call/releases/latest" class="pkg-pill" target="_blank" rel="noopener noreferrer">.zip</a>
+                </div>
+                <p class="release-verify-line" id="releaseVersionHint">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                  <span>Xác thực SHA-256 &amp; Ed25519 tự động</span>
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="section-shell footer-bar">
+      <div class="footer-brand">
+        <img src="./assets/zagi-call-logo.webp" alt="Zagi Call" width="28" height="28" />
+        <strong>Zagi Call</strong>
+        <span class="footer-sep" aria-hidden="true">·</span>
+        <span>Pure Rust &amp; GPUI</span>
+      </div>
+      <nav class="footer-links" aria-label="Liên kết cuối trang">
+        <a href="https://github.com/basancorp/zagi-call" target="_blank" rel="noopener noreferrer">Mã nguồn GitHub</a>
+        <a href="https://github.com/basancorp/zagi-call/releases" target="_blank" rel="noopener noreferrer">Bản phát hành</a>
+        <a href="https://github.com/basancorp/zagi-call/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Giấy phép GPL-3.0-only</a>
+        <a href="https://github.com/basancorp/zagi-call#miễn-trừ-trách-nhiệm--lưu-ý-pháp-lý" target="_blank" rel="noopener noreferrer">Lưu ý pháp lý</a>
+      </nav>
+      <p class="footer-disclaimer">Dự án nghiên cứu mã nguồn mở độc lập, phi lợi nhuận, không thuộc hay liên kết với VNG / Zalo. Sử dụng client bên thứ ba tiềm ẩn rủi ro tài khoản — người dùng tự chịu trách nhiệm; mọi dữ liệu lưu cục bộ (local-first).</p>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" defer></script>
+  <script src="./app.js" defer></script>
+</body>
+</html>
