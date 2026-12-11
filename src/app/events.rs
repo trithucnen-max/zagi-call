@@ -298,7 +298,7 @@ pub fn switch_account_now(store: Entity<AppStore>, target_uid: String, cx: &mut 
         cx.notify();
     });
     cx.spawn(async move |cx: &mut AsyncApp| {
-        let res = spawn_bg(api::switch_account(&target_uid)).await;
+        let res = spawn_bg(async move { api::switch_account(&target_uid).await }).await;
         match res {
             Ok(Ok(())) => {}
             Ok(Err(err)) => {
