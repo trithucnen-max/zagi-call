@@ -11,8 +11,8 @@ use std::sync::Arc;
 
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, App, AsyncApp, Entity, FontWeight, ImageSource, ObjectFit, RenderImage, Window,
-    div, img, px,
+    AnyElement, App, AsyncApp, Entity, FontWeight, ImageSource, ObjectFit, RenderImage,
+    SharedString, Window, div, img, px,
 };
 use serde_json::json;
 
@@ -59,7 +59,7 @@ fn decode_qr_image(
 
 /// Dựng toàn bộ màn hình đăng nhập QR (400×640, tự căn giữa khi cửa sổ lớn hơn).
 pub fn render_login(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App) -> AnyElement {
-    let (lang, theme_name, qr_raw, qr_busy, qr_name, qr_avatar, qr_msg, qr_err) = {
+    let (lang, theme_name, qr_raw, qr_busy, qr_name, qr_avatar, qr_msg, qr_err, saved_accounts) = {
         let s = store.read(cx);
         (
             s.lang(),
@@ -70,6 +70,7 @@ pub fn render_login(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App
             s.qr_avatar.clone(),
             s.qr_msg.clone(),
             s.qr_err,
+            s.saved_accounts.clone(),
         )
     };
     let pal = palette(&theme_name);
@@ -77,10 +78,31 @@ pub fn render_login(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App
     let qr_render_img = qr_raw
         .as_deref()
         .and_then(|raw| decode_qr_image(store, raw, cx));
+    let wordmark_img = media_cache::zagi_wordmark_logo();
     let logo_img = media_cache::zagi_logo();
 
     // Header thương hiệu Zagi Call + nút đổi ngôn ngữ gọn góc phải.
-    let logo_el: AnyElement = if let Some(logo) = logo_img {
+    let logo_el: AnyElement = if let Some(logo) = wordmark_img {
+        div()
+            .h(px(38.0))
+            .px(px(8.0))
+            .py(px(4.0))
+            .rounded(px(10.0))
+            .bg(hex(0xffffff))
+            .border_1()
+            .border_color(pal.border)
+            .flex()
+            .items_center()
+            .justify_center()
+            .flex_shrink_0()
+            .child(
+                img(ImageSource::Render(logo))
+                    .w(px(100.0))
+                    .h(px(30.0))
+                    .object_fit(ObjectFit::Contain),
+            )
+            .into_any_element()
+    } else if let Some(logo) = logo_img {
         div()
             .size(px(38.0))
             .rounded(px(10.0))
@@ -416,6 +438,75 @@ pub fn render_login(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App
     };
     actions = actions.child(refresh_btn);
 
+    let saved_section: Option<AnyElement> = if saved_accounts.is_empty() {
+        None
+    } else {
+        let mut chips = div().w_full().flex().flex_col().gap(px(6.0));
+        for acc in &saved_accounts {
+            let display_name = if acc.name.trim().is_empty() {
+                format!("UID {}", acc.uid)
+            } else {
+                acc.name.clone()
+            };
+            let st_acc = store.clone();
+            let uid_acc = acc.uid.clone();
+            chips = chips.child(
+                div()
+                    .id(SharedString::from(format!("login-saved-{}", acc.uid)))
+                    .w_full()
+                    .px(px(10.0))
+                    .py(px(7.0))
+                    .rounded(px(10.0))
+                    .bg(pal.surface2)
+                    .border_1()
+                    .border_color(pal.border)
+                    .flex()
+                    .items_center()
+                    .gap(px(9.0))
+                    .cursor_pointer()
+                    .hover(move |s| s.bg(pal.surface3))
+                    .on_click(move |_, _, cx| {
+                        crate::app::events::switch_account_now(
+                            st_acc.clone(),
+                            uid_acc.clone(),
+                            cx,
+                        );
+                    })
+                    .child(render_avatar(&acc.avatar, &display_name, 26.0, pal))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_size(px(12.5))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(pal.text)
+                            .truncate()
+                            .child(display_name),
+                    )
+                    .child(icon(IconKind::ChevronRight, 14.0, pal.muted)),
+            );
+        }
+        Some(
+            div()
+                .w_full()
+                .pt(px(8.0))
+                .border_t_1()
+                .border_color(pal.border)
+                .flex()
+                .flex_col()
+                .gap(px(6.0))
+                .child(
+                    div()
+                        .text_size(px(11.0))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(pal.muted)
+                        .child(t(lang, "Đăng nhập nhanh tài khoản đã lưu", "Quick switch saved account")),
+                )
+                .child(chips)
+                .into_any_element(),
+        )
+    };
+
     let hint_el = div()
         .w_full()
         .pt(px(8.0))
@@ -466,6 +557,7 @@ pub fn render_login(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App
                         .child(status_el)
                         .child(actions),
                 )
+                .when_some(saved_section, |d, sec| d.child(sec))
                 .child(hint_el),
         )
         .into_any_element()

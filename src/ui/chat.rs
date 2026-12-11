@@ -2363,8 +2363,28 @@ fn render_empty_pane(
     lang: Lang,
     pal: Palette,
 ) -> AnyElement {
+    let wordmark = media_cache::zagi_wordmark_logo();
     let logo = media_cache::zagi_logo();
-    let logo_el: AnyElement = if let Some(img_arc) = logo {
+    let logo_el: AnyElement = if let Some(img_arc) = wordmark {
+        div()
+            .px(px(14.0))
+            .py(px(8.0))
+            .rounded(px(14.0))
+            .bg(hex(0xffffff))
+            .border_1()
+            .border_color(pal.border)
+            .shadow_md()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                img(ImageSource::Render(img_arc))
+                    .w(px(150.0))
+                    .h(px(45.0))
+                    .object_fit(ObjectFit::Contain),
+            )
+            .into_any_element()
+    } else if let Some(img_arc) = logo {
         div()
             .size(px(64.0))
             .rounded(px(16.0))

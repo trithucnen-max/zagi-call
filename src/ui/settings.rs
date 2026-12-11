@@ -2687,7 +2687,27 @@ impl SettingsModalView {
         pal: Palette,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let logo_el: AnyElement = if let Some(logo) = media_cache::zagi_logo() {
+        let logo_el: AnyElement = if let Some(logo) = media_cache::zagi_wordmark_logo() {
+            div()
+                .h(px(40.0))
+                .px(px(9.0))
+                .py(px(4.0))
+                .rounded(px(10.0))
+                .bg(hex(0xffffff))
+                .border_1()
+                .border_color(pal.border)
+                .flex()
+                .items_center()
+                .justify_center()
+                .flex_shrink_0()
+                .child(
+                    img(ImageSource::Render(logo))
+                        .w(px(106.0))
+                        .h(px(32.0))
+                        .object_fit(ObjectFit::Contain),
+                )
+                .into_any_element()
+        } else if let Some(logo) = media_cache::zagi_logo() {
             div()
                 .size(px(40.0))
                 .rounded(px(10.0))

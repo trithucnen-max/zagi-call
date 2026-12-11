@@ -1007,6 +1007,9 @@ impl Render for RootShell {
         if let Some(m) = menu::render_quick_react_bar(&self.store, window, cx) {
             root = root.child(gpui::deferred(m).with_priority(65));
         }
+        if let Some(m) = rail::render_account_switcher_popover(&self.store, window, cx) {
+            root = root.child(gpui::deferred(m).with_priority(65));
+        }
 
         // --- Card hồ sơ người / nhóm (deferred 45: nổi trên Quản lý bạn bè/nhóm ở 35, dưới Lightbox ở 55) ---
         if let Some(person) = person_card.as_ref() {

@@ -21,6 +21,19 @@ const KEYRING_SERVICE: &str = "com.basancorp.zagicall";
 #[cfg(not(test))]
 const KEYRING_USER: &str = "session";
 const SESSION_FILE: &str = "session.json";
+const ACCOUNTS_INDEX_FILE: &str = "accounts_index.json";
+pub const MAX_SAVED_ACCOUNTS: usize = 5;
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SavedAccount {
+    pub uid: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub avatar: String,
+    #[serde(default)]
+    pub last_used_ms: i64,
+}
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 struct SessionFile {
@@ -45,6 +58,129 @@ struct SessionFile {
 
 pub fn session_path(data_dir: &Path) -> PathBuf {
     data_dir.join(SESSION_FILE)
+}
+
+fn account_session_path(data_dir: &Path, uid: &str) -> PathBuf {
+    data_dir.join("accounts").join(uid.trim()).join(SESSION_FILE)
+}
+
+fn accounts_index_path(data_dir: &Path) -> PathBuf {
+    data_dir.join(ACCOUNTS_INDEX_FILE)
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+fn read_accounts_index(data_dir: &Path) -> Vec<SavedAccount> {
+    let Ok(raw) = std::fs::read(accounts_index_path(data_dir)) else {
+        return Vec::new();
+    };
+    let mut list: Vec<SavedAccount> = serde_json::from_slice(&raw).unwrap_or_default();
+    list.retain(|a| !a.uid.trim().is_empty());
+    list.sort_by(|a, b| b.last_used_ms.cmp(&a.last_used_ms));
+    list.truncate(MAX_SAVED_ACCOUNTS);
+    list
+}
+
+fn write_atomic_0600(path: &Path, raw: &[u8]) -> Result<(), String> {
+    use std::io::Write as _;
+
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("tạo {}: {e}", parent.display()))?;
+        #[cfg(unix)]
+        crate::vault::set_dir_mode_0700(parent);
+    }
+    let tmp = path.with_extension("json.tmp");
+    let mut opts = std::fs::OpenOptions::new();
+    opts.create(true).write(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt as _;
+        opts.mode(0o600);
+    }
+    let mut f = opts
+        .open(&tmp)
+        .map_err(|e| format!("mở {}: {e}", tmp.display()))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        if let Ok(md) = f.metadata() {
+            let mut p = md.permissions();
+            if p.mode() & 0o777 != 0o600 {
+                p.set_mode(0o600);
+                let _ = f.set_permissions(p);
+            }
+        }
+    }
+    f.write_all(raw)
+        .and_then(|()| f.sync_all())
+        .map_err(|e| format!("ghi {}: {e}", tmp.display()))?;
+    drop(f);
+    std::fs::rename(&tmp, path).map_err(|e| format!("đổi tên {}: {e}", path.display()))?;
+    Ok(())
+}
+
+fn write_accounts_index(data_dir: &Path, list: &[SavedAccount]) -> Result<(), String> {
+    let raw = serde_json::to_vec_pretty(list).map_err(|e| e.to_string())?;
+    write_atomic_0600(&accounts_index_path(data_dir), &raw)
+}
+
+fn upsert_saved_account(data_dir: &Path, uid: &str, name: Option<&str>, avatar: Option<&str>) {
+    let clean_uid = uid.trim();
+    if clean_uid.is_empty() {
+        return;
+    }
+    let mut list = read_accounts_index(data_dir);
+    let ts = now_ms();
+    if let Some(existing) = list.iter_mut().find(|a| a.uid == clean_uid) {
+        if let Some(n) = name.map(str::trim).filter(|s| !s.is_empty()) {
+            existing.name = n.to_string();
+        }
+        if let Some(av) = avatar.map(str::trim).filter(|s| !s.is_empty()) {
+            existing.avatar = av.to_string();
+        }
+        existing.last_used_ms = ts;
+    } else {
+        list.push(SavedAccount {
+            uid: clean_uid.to_string(),
+            name: name.map(str::trim).unwrap_or("").to_string(),
+            avatar: avatar.map(str::trim).unwrap_or("").to_string(),
+            last_used_ms: ts,
+        });
+    }
+    list.sort_by(|a, b| b.last_used_ms.cmp(&a.last_used_ms));
+    list.truncate(MAX_SAVED_ACCOUNTS);
+    let _ = write_accounts_index(data_dir, &list);
+}
+
+fn remove_from_accounts_index(data_dir: &Path, uid: &str) {
+    let clean_uid = uid.trim();
+    if clean_uid.is_empty() {
+        return;
+    }
+    let mut list = read_accounts_index(data_dir);
+    let before = list.len();
+    list.retain(|a| a.uid != clean_uid);
+    if list.len() != before {
+        let _ = write_accounts_index(data_dir, &list);
+    }
+}
+
+fn read_account_session(data_dir: &Path, uid: &str) -> Option<SessionFile> {
+    let path = account_session_path(data_dir, uid);
+    let raw = std::fs::read(&path).ok()?;
+    serde_json::from_slice::<SessionFile>(&raw)
+        .ok()
+        .filter(|s| !s.uid.is_empty())
+}
+
+fn write_account_session(data_dir: &Path, uid: &str, sess: &SessionFile) -> Result<(), String> {
+    let raw = serde_json::to_vec_pretty(sess).map_err(|e| e.to_string())?;
+    write_atomic_0600(&account_session_path(data_dir, uid), &raw)
 }
 
 #[cfg(not(test))]
@@ -401,6 +537,16 @@ impl AppCore {
                     if let Err(e) = write_session(&self.data_dir, &file) {
                         // Vẫn dùng được trong RAM; chỉ mất phiên khi khởi động lại.
                         eprintln!("[session] không ghi được session.json: {e}");
+                    } else {
+                        let _ = write_account_session(&self.data_dir, &sess.uid, &file);
+                        let qr_name = confirm_data
+                            .get("display_name")
+                            .or_else(|| confirm_data.get("name"))
+                            .and_then(|v| v.as_str());
+                        let qr_av = confirm_data
+                            .get("avatar")
+                            .and_then(|v| v.as_str());
+                        upsert_saved_account(&self.data_dir, &sess.uid, qr_name, qr_av);
                     }
                 }
 
@@ -556,6 +702,10 @@ impl AppCore {
                 eprintln!("[session] không mở được DB riêng cho phiên: {e}");
                 return None;
             }
+            if !account_session_path(&data_dir, &sess.uid).exists() {
+                let _ = write_account_session(&data_dir, &sess.uid, &sess);
+            }
+            upsert_saved_account(&data_dir, &sess.uid, None, None);
             Some((sess, secret, cookies))
         })
         .await
@@ -658,6 +808,7 @@ impl AppCore {
 
     /// Xoá phiên khi server báo hết hạn; emit `session-expired`.
     pub(crate) fn force_logout(&self) {
+        let expired_uid = self.current_uid().unwrap_or_default();
         self.bump_session_gen();
         self.set_cancel(true);
         let _ = self.call.hangup();
@@ -666,6 +817,10 @@ impl AppCore {
         self.stop_live();
         let _ = self.clear_session_state();
         let _ = self.db.switch_to_empty();
+        if !expired_uid.is_empty() {
+            let _ = std::fs::remove_file(account_session_path(&self.data_dir, &expired_uid));
+            remove_from_accounts_index(&self.data_dir, &expired_uid);
+        }
         if let Err(e) = std::fs::remove_file(session_path(&self.data_dir)) {
             if e.kind() != std::io::ErrorKind::NotFound {
                 eprintln!("[session] không xoá được session.json: {e}");
@@ -683,6 +838,7 @@ impl AppCore {
     /// 4. Đóng sạch mọi handle SQLite bằng `switch_to_empty()`, rồi xoá thư mục với cơ chế retry + đổi tên `.trash-*`
     ///    dự phòng nếu Windows Defender đang quét thoáng qua tệp trên NTFS.
     pub async fn logout(&self, wipe: bool) -> Result<(), String> {
+        let logout_uid = self.current_uid().unwrap_or_default();
         let acct_dir = self.account_data_dir();
         let data_dir = self.data_dir.clone();
 
@@ -753,6 +909,10 @@ impl AppCore {
             })
             .await;
         }
+        if !logout_uid.is_empty() {
+            let _ = std::fs::remove_file(account_session_path(&self.data_dir, &logout_uid));
+            remove_from_accounts_index(&self.data_dir, &logout_uid);
+        }
         match std::fs::remove_file(session_path(&self.data_dir)) {
             Ok(()) => {}
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -768,6 +928,128 @@ impl AppCore {
     fn emit_status(&self, value: Value) {
         self.set_last_status(value.clone());
         self.emit("qr-status", value);
+    }
+
+    /// Danh sách tối đa 5 tài khoản đã lưu phiên trên máy (sắp xếp theo lần dùng gần nhất).
+    pub fn saved_accounts(&self) -> Vec<SavedAccount> {
+        read_accounts_index(&self.data_dir)
+            .into_iter()
+            .filter(|a| account_session_path(&self.data_dir, &a.uid).exists())
+            .collect()
+    }
+
+    /// Cập nhật tên/avatar hiển thị cho tài khoản đã lưu trong `accounts_index.json`.
+    pub fn save_account_profile(&self, uid: &str, name: &str, avatar: &str) {
+        if account_session_path(&self.data_dir, uid).exists() {
+            upsert_saved_account(&self.data_dir, uid, Some(name), Some(avatar));
+        }
+    }
+
+    /// Chuyển nhanh sang tài khoản `target_uid` đã đăng nhập trước đó mà không cần quét QR lại.
+    pub async fn switch_account(&self, target_uid: &str) -> Result<Value, String> {
+        let target_uid = target_uid.trim().to_string();
+        if target_uid.is_empty() {
+            return Err("UID tài khoản không hợp lệ".into());
+        }
+        if self.current_uid().as_deref() == Some(target_uid.as_str()) {
+            return Ok(json!({"uid": target_uid}));
+        }
+
+        self.set_cancel(true);
+        let _ = self.call.hangup();
+        crate::group_engine::force_stop(self);
+        crate::sync::reset_state(self);
+        self.db.interrupt_all();
+        self.bump_session_gen();
+        self.stop_live();
+        self.reset_account_caches();
+
+        let data_dir = self.data_dir.clone();
+        let db = self.db.clone();
+        let uid_clone = target_uid.clone();
+        let loaded = tokio::task::spawn_blocking(move || -> Result<(SessionFile, String, String), String> {
+            let sess = read_account_session(&data_dir, &uid_clone)
+                .ok_or_else(|| "Không tìm thấy phiên đã lưu cho tài khoản này".to_string())?;
+            let (secret, cookies) = if let Some(ref enc) = sess.encrypted_secrets {
+                let mk = crate::vault::load_or_create_master_key()
+                    .ok_or_else(|| "OS Keyring chưa sẵn sàng để giải mã phiên".to_string())?;
+                crate::vault::decrypt_session_secrets(&mk, &sess.uid, enc)?
+            } else {
+                let s = sess.secret_key.clone().unwrap_or_default();
+                let c = sess.cookies.clone();
+                (s, c)
+            };
+            if secret.is_empty() || cookies.is_empty() {
+                return Err("Phiên tài khoản đã lưu bị thiếu khoá hoặc cookie".into());
+            }
+            db.switch_account(&data_dir, &sess.uid)?;
+            write_session(&data_dir, &sess)?;
+            upsert_saved_account(&data_dir, &sess.uid, None, None);
+            Ok((sess, secret, cookies))
+        })
+        .await
+        .map_err(|e| format!("switch_account join: {e}"))??;
+
+        let (sess, secret, cookies) = loaded;
+        {
+            let mut ctx = Self::lock(&self.ctx)?;
+            *ctx = create_pc_context(None);
+            ctx.uid = Some(sess.uid.clone());
+            ctx.secret_key = Some(secret);
+            ctx.imei = sess.imei.clone();
+        }
+        if let Ok(mut c) = Self::lock(&self.cookies) {
+            *c = cookies.clone();
+        }
+        if let Ok(mut sm) = Self::lock(&self.service_map) {
+            *sm = sess.service_map.clone();
+        }
+        if let Ok(mut ws) = Self::lock(&self.zpw_ws) {
+            *ws = sess.zpw_ws.clone();
+        }
+        zalo_core::webqr::seed_cookie_string(&cookies);
+
+        let core_arc = Arc::new(self.clone());
+        crate::live::start(Arc::clone(&core_arc));
+        tokio::spawn(async move {
+            if matches!(core_arc.validate_session().await, Some(false)) {
+                core_arc.force_logout();
+            }
+        });
+
+        self.emit("account-switched", json!({"uid": sess.uid}));
+        Ok(json!({"uid": sess.uid}))
+    }
+
+    /// Tạm rời tài khoản hiện tại để mở màn quét QR thêm tài khoản mới (giữ nguyên phiên cũ để chuyển lại).
+    pub async fn begin_add_account(&self) -> Result<(), String> {
+        if self.saved_accounts().len() >= MAX_SAVED_ACCOUNTS {
+            return Err(format!(
+                "Đã đạt giới hạn tối đa {MAX_SAVED_ACCOUNTS} tài khoản đã lưu"
+            ));
+        }
+        self.set_cancel(true);
+        let _ = self.call.hangup();
+        crate::group_engine::force_stop(self);
+        crate::sync::reset_state(self);
+        self.db.interrupt_all();
+        self.bump_session_gen();
+        self.stop_live();
+        let _ = self.clear_session_state();
+        let _ = self.db.switch_to_empty();
+        let _ = std::fs::remove_file(session_path(&self.data_dir));
+        self.emit("logged-out", json!({}));
+        Ok(())
+    }
+
+    /// Xoá phiên đã lưu của một tài khoản khỏi danh sách chuyển nhanh (không ảnh hưởng tài khoản khác).
+    pub fn remove_saved_account(&self, target_uid: &str) {
+        let uid = target_uid.trim();
+        if uid.is_empty() {
+            return;
+        }
+        let _ = std::fs::remove_file(account_session_path(&self.data_dir, uid));
+        remove_from_accounts_index(&self.data_dir, uid);
     }
 }
 
@@ -986,6 +1268,52 @@ mod tests {
             Some("24000003")
         );
         assert_eq!(extract_send2me_id(&json!({"send2me_id": "0"})), None);
+    }
+
+    #[test]
+    fn saved_accounts_index_caps_at_max_and_removes() {
+        let dir = std::env::temp_dir().join(format!(
+            "zagi_saved_accounts_test_{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+
+        for i in 1..=7 {
+            let uid = format!("uid_{i}");
+            let name = format!("User {i}");
+            upsert_saved_account(&dir, &uid, Some(&name), None);
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+
+        let list = read_accounts_index(&dir);
+        assert_eq!(
+            list.len(),
+            MAX_SAVED_ACCOUNTS,
+            "số tài khoản lưu tối đa phải bị giới hạn ở MAX_SAVED_ACCOUNTS (5)"
+        );
+        // Hai tài khoản cũ nhất (uid_1, uid_2) bị loại khi vượt quá 5.
+        assert!(!list.iter().any(|a| a.uid == "uid_1"));
+        assert!(!list.iter().any(|a| a.uid == "uid_2"));
+        assert_eq!(list[0].uid, "uid_7");
+
+        // Cập nhật tên của uid_5 không tạo bản ghi trùng.
+        upsert_saved_account(&dir, "uid_5", Some("Updated 5"), Some("https://a.png"));
+        let list_updated = read_accounts_index(&dir);
+        assert_eq!(list_updated.len(), MAX_SAVED_ACCOUNTS);
+        let u5 = list_updated.iter().find(|a| a.uid == "uid_5").unwrap();
+        assert_eq!(u5.name, "Updated 5");
+        assert_eq!(u5.avatar, "https://a.png");
+
+        // Xoá uid_5 khỏi index.
+        remove_from_accounts_index(&dir, "uid_5");
+        let list_after_rm = read_accounts_index(&dir);
+        assert_eq!(list_after_rm.len(), MAX_SAVED_ACCOUNTS - 1);
+        assert!(!list_after_rm.iter().any(|a| a.uid == "uid_5"));
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
 

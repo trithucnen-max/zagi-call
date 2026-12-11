@@ -241,6 +241,7 @@ impl CacheInner {
 static CACHE: OnceLock<Mutex<CacheInner>> = OnceLock::new();
 static PENDING_DROPS: OnceLock<Mutex<Vec<Arc<RenderImage>>>> = OnceLock::new();
 static LOGO_IMG: OnceLock<Option<Arc<RenderImage>>> = OnceLock::new();
+static WORDMARK_LOGO_IMG: OnceLock<Option<Arc<RenderImage>>> = OnceLock::new();
 static TICK: AtomicU64 = AtomicU64::new(1);
 static LIGHTBOX_GEN: AtomicU64 = AtomicU64::new(1);
 static DROPPED_BYTES_SINCE_PURGE: std::sync::atomic::AtomicUsize =
@@ -688,6 +689,15 @@ pub fn decode_sprite_sticker(
 pub fn zagi_logo() -> Option<Arc<RenderImage>> {
     LOGO_IMG
         .get_or_init(|| decode_bytes_to_render_image(include_bytes!("../../assets/zagi-call.png"), 0))
+        .clone()
+}
+
+/// Logo chữ ngang Zagi Call (`zagi [Call]`) nhúng sẵn dạng `Arc<RenderImage>`.
+pub fn zagi_wordmark_logo() -> Option<Arc<RenderImage>> {
+    WORDMARK_LOGO_IMG
+        .get_or_init(|| {
+            decode_bytes_to_render_image(include_bytes!("../../assets/zagi-call-logo.png"), 0)
+        })
         .clone()
 }
 

@@ -191,6 +191,8 @@ pub struct AppStore {
 
     // --- Hồ sơ & Điều hướng Rail/Sidebar ---
     pub me: api::MeProfile,
+    pub saved_accounts: Vec<api::SavedAccount>,
+    pub account_switcher_open: bool,
     pub person_card: Option<api::GroupMember>,
     pub rail_tab: usize,
     pub side_tab: usize,
@@ -271,6 +273,7 @@ impl AppStore {
         let saved_packs = api::saved_packs();
         let sticker_recent = api::recent_stickers();
         let labels = api::cached_labels();
+        let saved_accounts = api::saved_accounts();
         Self {
             session_gen: api::current_session_gen(),
             logged_in: false,
@@ -419,6 +422,8 @@ impl AppStore {
             flash_ts: 0,
             shell_settings: settings,
             me: api::MeProfile::default(),
+            saved_accounts,
+            account_switcher_open: false,
             person_card: None,
             rail_tab: 0,
             side_tab: 0,
@@ -834,6 +839,7 @@ impl AppStore {
         self.react_for = None;
         self.react_more_open = false;
         self.side_filter_open = false;
+        self.account_switcher_open = false;
     }
 
     pub fn close_overlay_modals(&mut self) {

@@ -632,6 +632,29 @@ pub async fn logout(wipe: bool) -> Result<(), String> {
     core().logout(wipe).await
 }
 
+pub use zalo_app::session::{SavedAccount, MAX_SAVED_ACCOUNTS};
+
+pub fn saved_accounts() -> Vec<SavedAccount> {
+    core().saved_accounts()
+}
+
+pub fn save_account_profile(uid: &str, name: &str, avatar: &str) {
+    core().save_account_profile(uid, name, avatar);
+}
+
+pub async fn switch_account(uid: &str) -> Result<(), String> {
+    let _ = core().switch_account(uid).await?;
+    Ok(())
+}
+
+pub async fn begin_add_account() -> Result<(), String> {
+    core().begin_add_account().await
+}
+
+pub fn remove_saved_account(uid: &str) {
+    core().remove_saved_account(uid);
+}
+
 // ---------------------------------------------------------------------------
 // Hội thoại
 // ---------------------------------------------------------------------------

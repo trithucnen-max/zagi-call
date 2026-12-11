@@ -13,7 +13,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use gpui::prelude::*;
-use gpui::{AnyElement, App, Entity, SharedString, Window, div, px};
+use gpui::{AnyElement, App, BoxShadow, Entity, FontWeight, MouseButton, SharedString, Window, div, point, px};
 use gpui_component::tooltip::Tooltip;
 
 use crate::api;
@@ -210,6 +210,8 @@ pub fn render_rail(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App)
         unseen_notifs,
         trash_count,
         settings_open,
+        account_switcher_open,
+        saved_accounts_count,
         has_update_notice,
         update_ready,
         update_version,
@@ -243,6 +245,8 @@ pub fn render_rail(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App)
             s.unread_notifications_count() as i64,
             trash_count,
             s.settings_open,
+            s.account_switcher_open,
+            s.saved_accounts.len(),
             has_update_notice,
             update_ready,
             update_version,
@@ -575,6 +579,110 @@ pub fn render_rail(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App)
         );
     }
 
+    let st_accounts = store.clone();
+    let acc_tooltip = format!(
+        "{} ({}/{})",
+        t(lang, "Chuyển tài khoản", "Switch account"),
+        saved_accounts_count.max(1),
+        crate::api::MAX_SAVED_ACCOUNTS,
+    );
+    let (acc_bg, acc_border, acc_icon_color, acc_hover_bg) = if account_switcher_open {
+        (
+            if pal.is_dark {
+                hexa(0x0b7cff, 0.24)
+            } else {
+                hexa(0xffffff, 0.28)
+            },
+            if pal.is_dark {
+                hexa(0x3b9eff, 0.55)
+            } else {
+                hexa(0xffffff, 0.45)
+            },
+            if pal.is_dark {
+                pal.accent_fg
+            } else {
+                hex(0xffffff)
+            },
+            if pal.is_dark {
+                hexa(0x0b7cff, 0.30)
+            } else {
+                hexa(0xffffff, 0.32)
+            },
+        )
+    } else {
+        (
+            if pal.is_dark {
+                hexa(0xffffff, 0.04)
+            } else {
+                hexa(0xffffff, 0.14)
+            },
+            if pal.is_dark {
+                hexa(0xffffff, 0.08)
+            } else {
+                hexa(0xffffff, 0.16)
+            },
+            if pal.is_dark {
+                pal.muted
+            } else {
+                hexa(0xffffff, 0.88)
+            },
+            if pal.is_dark {
+                hexa(0x0b7cff, 0.20)
+            } else {
+                hexa(0xffffff, 0.22)
+            },
+        )
+    };
+    let mut btn_accounts = div()
+        .id("rail-btn-accounts")
+        .relative()
+        .size(px(42.0))
+        .rounded(px(11.0))
+        .bg(acc_bg)
+        .border_1()
+        .border_color(acc_border)
+        .flex()
+        .items_center()
+        .justify_center()
+        .flex_shrink_0()
+        .cursor_pointer()
+        .hover(move |s| s.bg(acc_hover_bg))
+        .tooltip(move |window, cx| Tooltip::new(acc_tooltip.clone()).build(window, cx))
+        .on_click(move |_, _, cx| {
+            cx.stop_propagation();
+            st_accounts.update(cx, |s, cx| {
+                let next = !s.account_switcher_open;
+                s.close_popovers();
+                s.account_switcher_open = next;
+                cx.notify();
+            });
+        })
+        .child(icon(IconKind::Sync, 18.0, acc_icon_color));
+
+    if saved_accounts_count > 1 {
+        let count_text = saved_accounts_count.min(9).to_string();
+        btn_accounts = btn_accounts.child(
+            div()
+                .absolute()
+                .top(px(-2.0))
+                .right(px(-2.0))
+                .min_w(px(16.0))
+                .h(px(16.0))
+                .px(px(4.0))
+                .rounded_full()
+                .bg(pal.accent)
+                .border_2()
+                .border_color(pal.rail)
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_size(px(9.5))
+                .font_weight(FontWeight::BOLD)
+                .text_color(pal.accent_ink)
+                .child(count_text),
+        );
+    }
+
     let _ = rail_tab_label(current_tab, lang);
 
     div()
@@ -596,6 +704,283 @@ pub fn render_rail(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App)
         .child(tab_notifs)
         .child(tab_trash)
         .child(div().flex_1())
+        .child(btn_accounts)
         .child(btn_settings)
         .into_any_element()
+}
+
+/// Dựng popover chuyển đổi nhanh giữa các tài khoản Zalo đã lưu (tối đa 5 tài khoản).
+pub fn render_account_switcher_popover(
+    store: &Entity<AppStore>,
+    _window: &mut Window,
+    cx: &mut App,
+) -> Option<AnyElement> {
+    let (open, lang, pal, my_uid, accounts) = {
+        let s = store.read(cx);
+        if !s.account_switcher_open {
+            return None;
+        }
+        (
+            s.account_switcher_open,
+            s.lang(),
+            palette(&s.shell_settings.theme),
+            s.my_uid.clone(),
+            s.saved_accounts.clone(),
+        )
+    };
+    if !open {
+        return None;
+    }
+
+    let st_close = store.clone();
+    let mut rows = div().flex().flex_col().gap(px(4.0)).w_full();
+
+    if accounts.is_empty() {
+        rows = rows.child(
+            div()
+                .px(px(10.0))
+                .py(px(12.0))
+                .text_size(px(12.0))
+                .text_color(pal.muted)
+                .child(t(
+                    lang,
+                    "Chưa có tài khoản nào được lưu.",
+                    "No saved accounts yet.",
+                )),
+        );
+    } else {
+        for acc in &accounts {
+            let is_active = !my_uid.is_empty() && acc.uid == my_uid;
+            let display_name = if acc.name.trim().is_empty() {
+                format!("UID {}", acc.uid)
+            } else {
+                acc.name.clone()
+            };
+            let st_switch = store.clone();
+            let uid_switch = acc.uid.clone();
+            let st_remove = store.clone();
+            let uid_remove = acc.uid.clone();
+
+            let row_bg = if is_active {
+                pal.accent_soft
+            } else {
+                pal.surface
+            };
+            let hover_bg = if is_active {
+                pal.accent_soft
+            } else {
+                pal.surface2
+            };
+
+            let mut row = div()
+                .id(SharedString::from(format!("acc-switch-{}", acc.uid)))
+                .w_full()
+                .px(px(8.0))
+                .py(px(7.0))
+                .rounded(px(9.0))
+                .bg(row_bg)
+                .flex()
+                .items_center()
+                .gap(px(9.0))
+                .cursor_pointer()
+                .hover(move |s| s.bg(hover_bg));
+
+            if !is_active {
+                row = row.on_click(move |_, _, cx| {
+                    cx.stop_propagation();
+                    crate::app::events::switch_account_now(
+                        st_switch.clone(),
+                        uid_switch.clone(),
+                        cx,
+                    );
+                });
+            } else {
+                row = row.on_click(|_, _, cx| cx.stop_propagation());
+            }
+
+            row = row
+                .child(render_avatar(&acc.avatar, &display_name, 32.0, pal))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .flex_col()
+                        .gap(px(1.0))
+                        .child(
+                            div()
+                                .text_size(px(12.5))
+                                .font_weight(if is_active {
+                                    FontWeight::SEMIBOLD
+                                } else {
+                                    FontWeight::MEDIUM
+                                })
+                                .text_color(pal.text)
+                                .truncate()
+                                .child(display_name),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(10.5))
+                                .text_color(pal.muted)
+                                .truncate()
+                                .child(if is_active {
+                                    t(lang, "Đang hoạt động", "Active").to_string()
+                                } else {
+                                    format!("ID: {}", acc.uid)
+                                }),
+                        ),
+                );
+
+            if is_active {
+                row = row.child(
+                    div()
+                        .flex_shrink_0()
+                        .child(icon(IconKind::Check, 14.0, pal.accent)),
+                );
+            } else {
+                let rm_tooltip = t(lang, "Xoá khỏi danh sách", "Remove saved account");
+                row = row.child(
+                    div()
+                        .id(SharedString::from(format!("acc-rm-{}", acc.uid)))
+                        .size(px(24.0))
+                        .rounded(px(6.0))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .flex_shrink_0()
+                        .cursor_pointer()
+                        .hover(move |s| s.bg(pal.border))
+                        .tooltip(move |w, cx| Tooltip::new(rm_tooltip).build(w, cx))
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .on_click(move |_, _, cx| {
+                            cx.stop_propagation();
+                            crate::app::events::remove_saved_account_now(
+                                st_remove.clone(),
+                                uid_remove.clone(),
+                                cx,
+                            );
+                        })
+                        .child(icon(IconKind::Close, 12.0, pal.muted)),
+                );
+            }
+
+            rows = rows.child(row);
+        }
+    }
+
+    let at_limit = accounts.len() >= api::MAX_SAVED_ACCOUNTS;
+    let st_add = store.clone();
+    let add_btn = div()
+        .id("acc-switch-add")
+        .w_full()
+        .px(px(10.0))
+        .py(px(8.0))
+        .rounded(px(9.0))
+        .bg(if at_limit { pal.surface2 } else { pal.accent_soft })
+        .flex()
+        .items_center()
+        .justify_center()
+        .gap(px(6.0))
+        .cursor_pointer()
+        .when(!at_limit, |d| d.hover(move |s| s.bg(pal.border)))
+        .on_click(move |_, _, cx| {
+            cx.stop_propagation();
+            if at_limit {
+                st_add.update(cx, |s, cx| {
+                    let msg = t(
+                        s.lang(),
+                        "Đã đạt tối đa 5 tài khoản. Hãy xoá bớt 1 tài khoản trước.",
+                        "Maximum 5 saved accounts reached. Remove one first.",
+                    )
+                    .to_string();
+                    s.show_toast(msg, true, cx);
+                });
+            } else {
+                crate::app::events::begin_add_account_now(st_add.clone(), cx);
+            }
+        })
+        .child(icon(
+            IconKind::Plus,
+            13.0,
+            if at_limit { pal.muted } else { pal.accent },
+        ))
+        .child(
+            div()
+                .text_size(px(12.5))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(if at_limit { pal.muted } else { pal.accent })
+                .child(t(lang, "Thêm tài khoản Zalo", "Add Zalo account")),
+        );
+
+    let card = div()
+        .id("account-switcher-popover")
+        .absolute()
+        .left(px(72.0))
+        .bottom(px(58.0))
+        .w(px(286.0))
+        .rounded(px(14.0))
+        .bg(pal.surface)
+        .border_1()
+        .border_color(pal.border_strong)
+        .shadow(vec![BoxShadow {
+            color: hexa(0x000000, if pal.is_dark { 0.45 } else { 0.16 }),
+            offset: point(px(0.0), px(8.0)),
+            blur_radius: px(24.0),
+            spread_radius: px(0.0),
+            inset: false,
+        }])
+        .p(px(10.0))
+        .flex()
+        .flex_col()
+        .gap(px(8.0))
+        .occlude()
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .child(
+            div()
+                .px(px(6.0))
+                .flex()
+                .items_center()
+                .justify_between()
+                .child(
+                    div()
+                        .text_size(px(12.5))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(pal.text)
+                        .child(t(lang, "Tài khoản Zalo", "Zalo Accounts")),
+                )
+                .child(
+                    div()
+                        .px(px(6.0))
+                        .py(px(1.5))
+                        .rounded(px(6.0))
+                        .bg(pal.surface2)
+                        .text_size(px(10.5))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(pal.muted)
+                        .child(format!(
+                            "{}/{}",
+                            accounts.len(),
+                            api::MAX_SAVED_ACCOUNTS
+                        )),
+                ),
+        )
+        .child(rows)
+        .child(div().h(px(1.0)).w_full().bg(pal.border))
+        .child(add_btn);
+
+    Some(
+        div()
+            .id("account-switcher-backdrop")
+            .absolute()
+            .inset_0()
+            .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                st_close.update(cx, |s, cx| {
+                    s.account_switcher_open = false;
+                    cx.notify();
+                });
+            })
+            .child(card)
+            .into_any_element(),
+    )
 }

@@ -292,6 +292,58 @@ pub fn logout_now(store: Entity<AppStore>, cx: &mut App) {
     .detach();
 }
 
+pub fn switch_account_now(store: Entity<AppStore>, target_uid: String, cx: &mut App) {
+    store.update(cx, |s, cx| {
+        s.account_switcher_open = false;
+        cx.notify();
+    });
+    cx.spawn(async move |cx: &mut AsyncApp| {
+        let res = spawn_bg(api::switch_account(&target_uid)).await;
+        match res {
+            Ok(Ok(())) => {}
+            Ok(Err(err)) | Err(err) => {
+                let _ = cx.update(|cx| {
+                    store.update(cx, |s, cx| {
+                        s.show_toast(err, true, cx);
+                    });
+                });
+            }
+        }
+    })
+    .detach();
+}
+
+pub fn begin_add_account_now(store: Entity<AppStore>, cx: &mut App) {
+    store.update(cx, |s, cx| {
+        s.account_switcher_open = false;
+        cx.notify();
+    });
+    cx.spawn(async move |cx: &mut AsyncApp| {
+        let res = spawn_bg(api::begin_add_account()).await;
+        match res {
+            Ok(Ok(())) => {
+                let _ = cx.update(|cx| start_qr(store, cx));
+            }
+            Ok(Err(err)) | Err(err) => {
+                let _ = cx.update(|cx| {
+                    store.update(cx, |s, cx| {
+                        s.show_toast(err, true, cx);
+                    });
+                });
+            }
+        }
+    })
+    .detach();
+}
+
+pub fn remove_saved_account_now(store: Entity<AppStore>, target_uid: String, cx: &mut App) {
+    api::remove_saved_account(&target_uid);
+    store.update(cx, |s, cx| {
+        s.saved_accounts = api::saved_accounts();
+        cx.notify();
+    });
+}
+
 pub fn reset_session(store: Entity<AppStore>, cx: &mut App) {
     system::sound::stop_ringtone_loop();
     system::notification::close_incoming_call_notification();
@@ -308,6 +360,8 @@ pub fn reset_session(store: Entity<AppStore>, cx: &mut App) {
         s.qr_name.clear();
         s.qr_avatar.clear();
         s.settings_open = false;
+        s.account_switcher_open = false;
+        s.saved_accounts = api::saved_accounts();
         s.sync_open = false;
         s.sync_msg.clear();
         s.sync_progress = SyncProgress::default();
@@ -375,7 +429,7 @@ pub fn handle_event(store: &Entity<AppStore>, ev: &str, payload: Value, cx: &mut
             }
             handle_qr_status(store, p, cx);
         }
-        "qr-done" | "logged-in" => handle_qr_done(store, payload, cx),
+        "qr-done" | "logged-in" | "account-switched" => handle_qr_done(store, payload, cx),
         "chat-event" => handle_chat_event(store, payload, cx),
         "upload-progress" => {
             let id = payload
@@ -655,6 +709,8 @@ fn handle_qr_done(store: &Entity<AppStore>, payload: Value, cx: &mut App) {
         s.account = format!("uid {uid}");
         s.my_uid = uid;
         s.logged_in = true;
+        s.account_switcher_open = false;
+        s.saved_accounts = api::saved_accounts();
         s.qr_image = None;
         s.qr_msg.clear();
         s.qr_err = false;
