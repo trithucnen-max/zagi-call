@@ -318,14 +318,14 @@ mod platform {
         argb
     }
 
-    struct Zagi CallTray {
+    struct ZagiCallTray {
         base_rgba: Vec<u8>,
         size: usize,
         unread: i64,
         event_tx: EventTx,
     }
 
-    impl Zagi CallTray {
+    impl ZagiCallTray {
         fn emit(&self, payload: serde_json::Value) {
             if menu_event_is_echo(crate::system::unix_ms()) {
                 return;
@@ -336,7 +336,7 @@ mod platform {
         }
     }
 
-    impl ksni::Tray for Zagi CallTray {
+    impl ksni::Tray for ZagiCallTray {
         fn id(&self) -> String {
             "zagi-call".to_string()
         }
@@ -412,7 +412,7 @@ mod platform {
         let Some((base_rgba, size)) = base_icon_rgba(TRAY_ICON_SIZE) else {
             return;
         };
-        let tray = Zagi CallTray {
+        let tray = ZagiCallTray {
             base_rgba,
             size,
             unread: unread_total(),
@@ -653,7 +653,7 @@ mod platform {
             .name("zagi-call-win32-tray".into())
             .spawn(move || unsafe {
                 let hinst = GetModuleHandleW(ptr::null());
-                let class_name = wide_nul("Zagi CallTrayMessageWindow");
+                let class_name = wide_nul("ZagiCallTrayMessageWindow");
                 let wc = WNDCLASSW {
                     lpfnWndProc: Some(wnd_proc),
                     hInstance: hinst,

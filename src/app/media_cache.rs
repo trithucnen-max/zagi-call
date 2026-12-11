@@ -81,13 +81,14 @@ impl LruPool {
     }
 
     fn get(&mut self, key: &str, tick: u64) -> Option<Arc<RenderImage>> {
-        if let Some((img, _, last)) = self.entries.get_mut(key) {
+        let cloned = {
+            let (img, _, last) = self.entries.get_mut(key)?;
             *last = tick;
-            self.order.push_back((key.to_string(), tick));
-            self.compact_order_if_needed();
-            return Some(img.clone());
-        }
-        None
+            img.clone()
+        };
+        self.order.push_back((key.to_string(), tick));
+        self.compact_order_if_needed();
+        Some(cloned)
     }
 
     fn insert(

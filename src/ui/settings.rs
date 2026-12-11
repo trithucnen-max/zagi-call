@@ -2158,7 +2158,7 @@ impl SettingsModalView {
                     .flex_1()
                     .py(px(6.0))
                     .rounded(px(7.0))
-                    .bg(if active { pal.accent } else { pal.panel_elevated })
+                    .bg(if active { pal.accent } else { pal.surface2 })
                     .border_1()
                     .border_color(if active { pal.accent } else { pal.border })
                     .cursor_pointer()
@@ -2181,7 +2181,7 @@ impl SettingsModalView {
                             } else {
                                 FontWeight::MEDIUM
                             })
-                            .text_color(if active { rgb(0xffffff) } else { pal.text })
+                            .text_color(if active { pal.accent_fg } else { pal.text })
                             .child(label),
                     ),
             );
@@ -2214,7 +2214,7 @@ impl SettingsModalView {
                 div()
                     .p(px(12.0))
                     .rounded(px(10.0))
-                    .bg(pal.card)
+                    .bg(pal.surface)
                     .border_1()
                     .border_color(pal.border)
                     .flex()
