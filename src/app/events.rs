@@ -301,7 +301,15 @@ pub fn switch_account_now(store: Entity<AppStore>, target_uid: String, cx: &mut 
         let res = spawn_bg(api::switch_account(&target_uid)).await;
         match res {
             Ok(Ok(())) => {}
-            Ok(Err(err)) | Err(err) => {
+            Ok(Err(err)) => {
+                let _ = cx.update(|cx| {
+                    store.update(cx, |s, cx| {
+                        s.show_toast(err, true, cx);
+                    });
+                });
+            }
+            Err(e) => {
+                let err = e.to_string();
                 let _ = cx.update(|cx| {
                     store.update(cx, |s, cx| {
                         s.show_toast(err, true, cx);
@@ -324,7 +332,15 @@ pub fn begin_add_account_now(store: Entity<AppStore>, cx: &mut App) {
             Ok(Ok(())) => {
                 let _ = cx.update(|cx| start_qr(store, cx));
             }
-            Ok(Err(err)) | Err(err) => {
+            Ok(Err(err)) => {
+                let _ = cx.update(|cx| {
+                    store.update(cx, |s, cx| {
+                        s.show_toast(err, true, cx);
+                    });
+                });
+            }
+            Err(e) => {
+                let err = e.to_string();
                 let _ = cx.update(|cx| {
                     store.update(cx, |s, cx| {
                         s.show_toast(err, true, cx);

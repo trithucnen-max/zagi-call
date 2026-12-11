@@ -799,7 +799,7 @@ pub fn render_account_switcher_popover(
             }
 
             row = row
-                .child(render_avatar(&acc.avatar, &display_name, 32.0, pal))
+                .child(render_avatar(store, &display_name, &acc.avatar, 32.0, is_active, pal, cx))
                 .child(
                     div()
                         .flex_1()

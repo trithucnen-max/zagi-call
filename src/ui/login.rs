@@ -472,7 +472,7 @@ pub fn render_login(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App
                             cx,
                         );
                     })
-                    .child(render_avatar(&acc.avatar, &display_name, 26.0, pal))
+                    .child(render_avatar(store, &display_name, &acc.avatar, 26.0, false, pal, cx))
                     .child(
                         div()
                             .flex_1()
