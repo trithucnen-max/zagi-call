@@ -86,12 +86,11 @@ const MAX_THUMB_WIDTH: u32 = 2400;
 
 /// Kích thước mỗi mảnh tải lên (`up_file` chunk 2 MB).
 pub const UPLOAD_CHUNK_BYTES: usize = 2 * 1024 * 1024;
-/// Giới hạn file gửi — TODO verify với `settings.features.sharefile` của session
-/// (hiện là giá trị bảo thủ thường gặp ở client Zalo).
-pub const MAX_IMAGE_BYTES: u64 = 10 * 1024 * 1024;
-pub const MAX_VIDEO_BYTES: u64 = 100 * 1024 * 1024;
-pub const MAX_FILE_BYTES: u64 = 100 * 1024 * 1024;
-pub const MAX_VOICE_BYTES: u64 = 5 * 1024 * 1024;
+/// Giới hạn file gửi theo chuẩn Zalo PC (`asyncfile/upload` tối đa 1 GB, ảnh gốc 30 MB, voice 10 MB).
+pub const MAX_IMAGE_BYTES: u64 = 30 * 1024 * 1024;
+pub const MAX_VIDEO_BYTES: u64 = 1024 * 1024 * 1024;
+pub const MAX_FILE_BYTES: u64 = 1024 * 1024 * 1024;
+pub const MAX_VOICE_BYTES: u64 = 10 * 1024 * 1024;
 
 /// Thông báo lỗi trả về khi định dạng tệp hợp lệ nhưng luồng tải lên trực tiếp chưa hỗ trợ.
 /// Giữ chuỗi ổn định để test offline + script kiểm tra đúng nhánh.

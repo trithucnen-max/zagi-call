@@ -11,7 +11,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const MAX_VOICE_BYTES: u64 = 5 * 1024 * 1024;
+const MAX_VOICE_BYTES: u64 = 10 * 1024 * 1024;
 
 pub struct VoiceClip {
     path: PathBuf,
