@@ -232,6 +232,8 @@ pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,format=yuv420p{}",
                     "avfoundation".into(),
                     "-framerate".into(),
                     "30".into(),
+                    "-pixel_format".into(),
+                    "uyvy422".into(),
                     "-i".into(),
                     av_in,
                 ],
@@ -373,6 +375,7 @@ impl VideoCapture {
                 height,
                 true,
             );
+            let fps_s = fps_clamped.to_string();
             let mut cmd = Command::new(ffmpeg_executable());
             apply_no_window(&mut cmd);
             cmd.args([
@@ -384,9 +387,13 @@ impl VideoCapture {
                 "nobuffer",
                 "-flags",
                 "low_delay",
-                "-use_wallclock_as_timestamps",
-                "1",
             ]);
+            // `-use_wallclock_as_timestamps 1` + `-fps_mode passthrough` chỉ dùng cho Linux V4L2.
+            // Trên macOS AVFoundation (timebase 1/1000000), passthrough khiến libx264 tính nhầm
+            // framerate = 1.000.000 fps (`MB rate > level limit`), ép QP=51 làm toàn bộ khung hình
+            // biến thành khối xám đặc 952 byte!
+            #[cfg(target_os = "linux")]
+            cmd.args(["-use_wallclock_as_timestamps", "1"]);
             cmd.args(&in_args);
             if let Some(vf) = vf_opt.as_deref() {
                 cmd.args(["-vf", vf]);
@@ -404,8 +411,12 @@ impl VideoCapture {
                 "3.1",
                 "-pix_fmt",
                 "yuv420p",
-                "-fps_mode",
-                "passthrough",
+            ]);
+            #[cfg(target_os = "linux")]
+            cmd.args(["-fps_mode", "passthrough"]);
+            #[cfg(not(target_os = "linux"))]
+            cmd.args(["-r", &fps_s]);
+            cmd.args([
                 "-g",
                 &gop,
                 "-keyint_min",
@@ -759,21 +770,48 @@ impl VideoCapture {
     /// Capture màn hình trên macOS (`ffmpeg -f avfoundation`) → H.264 Annex-B baseline single-slice.
     #[cfg(target_os = "macos")]
     pub fn start_screen_macos(max_w: u32, fps: u32) -> Result<Self, VideoError> {
+        #[link(name = "CoreGraphics", kind = "framework")]
+        extern "C" {
+            fn CGPreflightScreenCaptureAccess() -> bool;
+            fn CGRequestScreenCaptureAccess() -> bool;
+        }
+        // Chủ động kích hoạt hộp thoại xin quyền Ghi màn hình (Screen Recording) của macOS
+        // từ tiến trình ZagiCall.app; nếu không gọi, tiến trình con `ffmpeg` sẽ không tự bật
+        // hộp thoại cấp quyền mà chỉ ghi ra màn hình nền trống.
+        if !unsafe { CGPreflightScreenCaptureAccess() } {
+            let granted = unsafe { CGRequestScreenCaptureAccess() };
+            if !granted {
+                return Err(VideoError::Msg(
+                    "Chưa có quyền Ghi màn hình. Hãy bật Zagi Call trong Cài đặt Hệ thống → Quyền riêng tư & Bảo mật → Ghi màn hình & âm thanh hệ thống, sau đó khởi động lại ứng dụng.".into(),
+                ));
+            }
+        }
         let fps = fps.clamp(8, 30);
+        let fps_s = fps.to_string();
         let max_w = max_w.clamp(640, 1920) & !1;
         let gop = ((fps * 3) / 2).clamp(15, 30).to_string();
+        let keyint_min = (fps / 2).clamp(6, 15).to_string();
         let screen_input = detect_macos_avfoundation_screen_input();
-        let scale_filter = format!("scale='min({max_w},iw)':-2,format=yuv420p");
+        let scale_filter = format!("scale='min({max_w},iw)':-2,format=yuv420p,setpts=PTS-STARTPTS");
+        // Bắt buộc truyền `-r <fps>` cho encoder trên macOS: `avfoundation` có timebase 1/1000000,
+        // nếu thiếu `-r` thì `libx264` hiểu nhầm 1.000.000 fps (`MB rate > level limit`) và ép QP=51
+        // khiến toàn bộ màn hình biến thành khối xám đặc ~3.4KB.
         let c = Command::new(ffmpeg_executable())
             .args([
                 "-nostdin",
                 "-hide_banner",
                 "-loglevel",
                 "error",
+                "-fflags",
+                "nobuffer",
+                "-flags",
+                "low_delay",
                 "-f",
                 "avfoundation",
                 "-framerate",
-                &fps.to_string(),
+                &fps_s,
+                "-pixel_format",
+                "uyvy422",
                 "-capture_cursor",
                 "1",
                 "-i",
@@ -788,16 +826,28 @@ impl VideoCapture {
                 "zerolatency",
                 "-profile:v",
                 "baseline",
+                "-level",
+                "3.1",
+                "-pix_fmt",
+                "yuv420p",
+                "-r",
+                &fps_s,
                 "-g",
                 &gop,
+                "-keyint_min",
+                &keyint_min,
+                "-force_key_frames",
+                "expr:gte(t,n_forced*1.5)",
                 "-x264-params",
-                "aud=1:repeat-headers=1:annexb=1:bframes=0:scenecut=0:slices=1",
+                "aud=1:repeat-headers=1:annexb=1:bframes=0:scenecut=0:rc-lookahead=0:sync-lookahead=0:slices=1:threads=1",
                 "-b:v",
                 "1100k",
                 "-maxrate",
                 "1400k",
                 "-bufsize",
                 "800k",
+                "-flush_packets",
+                "1",
                 "-f",
                 "h264",
                 "-",
@@ -1124,7 +1174,16 @@ mod tests {
         let (mac, mac_vf) = camera_input_and_filter_args("macos", "0", 640, 480, false);
         assert_eq!(
             mac,
-            vec!["-f", "avfoundation", "-framerate", "30", "-i", "0:none"]
+            vec![
+                "-f",
+                "avfoundation",
+                "-framerate",
+                "30",
+                "-pixel_format",
+                "uyvy422",
+                "-i",
+                "0:none"
+            ]
         );
         assert!(mac_vf.unwrap().contains("format=yuv420p"));
     }

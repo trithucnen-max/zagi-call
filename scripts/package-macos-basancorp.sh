@@ -68,6 +68,7 @@ cat > "$APP_DIR/Contents/Info.plist" <<EOF
   <key>NSHighResolutionCapable</key><true/>
   <key>NSMicrophoneUsageDescription</key><string>Zagi Call uses your microphone for 1-1 and group calls.</string>
   <key>NSCameraUsageDescription</key><string>Zagi Call uses your camera for video calls.</string>
+  <key>NSScreenCaptureUsageDescription</key><string>Zagi Call records your screen to share it during 1-1 and group calls.</string>
 </dict>
 </plist>
 EOF

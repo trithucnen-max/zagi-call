@@ -2197,7 +2197,14 @@ impl ActiveCallWindowView {
                             .cursor_pointer()
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.devices.selected_video = dev_path.clone();
-                                api::set_video_device(&dev_path);
+                                let path_bg = dev_path.clone();
+                                if is_group {
+                                    crate::app::spawn_bg(async move {
+                                        let _ = api::group_set_video_device(path_bg).await;
+                                    });
+                                } else {
+                                    api::set_video_device(&path_bg);
+                                }
                                 this.store.update(cx, |s, cx| {
                                     let l = s.lang();
                                     s.show_toast(

@@ -852,9 +852,120 @@ fn render_recordings_manager(
     let total_bytes: u64 = recordings.iter().map(|r| r.size_bytes).sum();
     let total_mb = (total_bytes as f64) / (1024.0 * 1024.0);
     let playing_path = zalo_app::playing_call_recording_path();
+    let auto_rec_on = crate::api::auto_record_calls();
     let st_ref = store.clone();
+    let st_auto = store.clone();
 
-    header = header.child(
+    header = header
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(px(6.0))
+                .px(px(10.0))
+                .py(px(7.0))
+                .rounded(px(Radius::MD))
+                .bg(if auto_rec_on {
+                    crate::ui::theme::hexa(0xef4444, if pal.is_dark { 0.14 } else { 0.08 })
+                } else {
+                    pal.surface2
+                })
+                .border_1()
+                .border_color(if auto_rec_on {
+                    crate::ui::theme::hexa(0xef4444, 0.35)
+                } else {
+                    pal.border
+                })
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .min_w_0()
+                        .child(
+                            div()
+                                .text_size(px(TypeScale::CAPTION))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(pal.text)
+                                .child(t(lang, "Tự động ghi âm cuộc gọi", "Auto-record calls")),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(TypeScale::CAPTION2))
+                                .text_color(pal.muted)
+                                .child(if auto_rec_on {
+                                    t(
+                                        lang,
+                                        "Đang bật · Tự ghi ngay khi kết nối",
+                                        "On · Starts when call connects",
+                                    )
+                                } else {
+                                    t(
+                                        lang,
+                                        "Đang tắt · Bấm để bật ghi liên tục",
+                                        "Off · Click to auto-record calls",
+                                    )
+                                }),
+                        ),
+                )
+                .child(
+                    div()
+                        .id("rec-auto-record-toggle")
+                        .px(px(10.0))
+                        .py(px(4.0))
+                        .rounded_full()
+                        .bg(if auto_rec_on {
+                            crate::ui::theme::hex(0xdc2626)
+                        } else {
+                            pal.surface
+                        })
+                        .border_1()
+                        .border_color(if auto_rec_on {
+                            crate::ui::theme::hex(0xef4444)
+                        } else {
+                            pal.border
+                        })
+                        .text_size(px(TypeScale::CAPTION2))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(if auto_rec_on {
+                            crate::ui::theme::hex(0xffffff)
+                        } else {
+                            pal.text2
+                        })
+                        .cursor_pointer()
+                        .child(if auto_rec_on {
+                            t(lang, "● Đang bật", "● On")
+                        } else {
+                            t(lang, "Tắt", "Off")
+                        })
+                        .on_click(move |_, _, cx| {
+                            let next = !crate::api::auto_record_calls();
+                            crate::api::set_auto_record_calls(next);
+                            st_auto.update(cx, |s, cx| {
+                                let l = s.lang();
+                                s.show_toast(
+                                    if next {
+                                        t(
+                                            l,
+                                            "Đã bật tự động ghi âm cuộc gọi",
+                                            "Auto-record calls enabled",
+                                        )
+                                    } else {
+                                        t(
+                                            l,
+                                            "Đã tắt tự động ghi âm cuộc gọi",
+                                            "Auto-record calls disabled",
+                                        )
+                                    },
+                                    false,
+                                    cx,
+                                );
+                                cx.notify();
+                            });
+                        }),
+                ),
+        )
+        .child(
         div()
             .flex()
             .items_center()

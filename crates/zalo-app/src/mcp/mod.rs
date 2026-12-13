@@ -224,6 +224,12 @@ async fn handle_request(
                         "name": "Local Todos & Reminders",
                         "description": "User tasks and scheduled reminders in Zagi Call",
                         "mimeType": "application/json"
+                    },
+                    {
+                        "uri": "zagicall://recordings",
+                        "name": "Call Recordings Index",
+                        "description": "Chronological list of saved 16kHz WAV call recordings and auto-record setting",
+                        "mimeType": "application/json"
                     }
                 ]
             }),
@@ -294,6 +300,7 @@ fn read_resource(ctx: &McpContext, uri: &str) -> Result<Value, String> {
                 "chat_reminders": db.todo_list_from_chat_reminders()
             }))
         }
+        "zagicall://recordings" => Ok(build_recordings_payload(ctx, None, 100)),
         _ => Err(format!("Unknown resource URI: {uri}")),
     }
 }
@@ -474,6 +481,121 @@ pub fn tool_definitions() -> Vec<Value> {
                 "additionalProperties": false
             }
         }),
+        json!({
+            "name": "zagi_call_list_recordings",
+            "description": "List saved call recordings (16 kHz mono WAV in ~/Documents/ZagiCall Recordings), newest first, optionally filtered by Zalo contact/group name.",
+            "annotations": { "readOnlyHint": true, "idempotentHint": true },
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "person_name": { "type": "string", "description": "Optional Zalo contact or group display name filter (diacritic-insensitive)." },
+                    "limit": { "type": "integer", "minimum": 1, "maximum": 200, "default": 50 }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "zagi_call_manage_recording",
+            "description": "Play, stop playback, reveal in Finder/Explorer, or delete a call recording inside ~/Documents/ZagiCall Recordings.",
+            "annotations": { "readOnlyHint": false },
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "action": { "type": "string", "enum": ["play", "stop_playback", "reveal", "delete"] },
+                    "path": { "type": "string", "description": "Full path or filename inside ZagiCall Recordings (optional for stop_playback and reveal)." }
+                },
+                "required": ["action"],
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "zagi_call_auto_record",
+            "description": "Get or toggle automatic call recording (when enabled, every 1:1 and group call automatically starts recording on connect).",
+            "annotations": { "readOnlyHint": false, "idempotentHint": true },
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "action": { "type": "string", "enum": ["get", "set"], "default": "get" },
+                    "enabled": { "type": "boolean", "description": "Required when action is set." }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "zagi_call_devices",
+            "description": "List available cameras and saved audio/video device preferences, or set preferred camera/mic/speaker for calls.",
+            "annotations": { "readOnlyHint": false, "idempotentHint": true },
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "action": { "type": "string", "enum": ["list", "set_camera", "set_audio"], "default": "list" },
+                    "camera": { "type": "string", "description": "Camera device ID/path for set_camera." },
+                    "input": { "type": "string", "description": "Microphone device name/ID for set_audio." },
+                    "output": { "type": "string", "description": "Speaker device name/ID for set_audio." }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "zagi_call_ask_ai",
+            "description": "Ask a natural-language question about a consented conversation/group using its AI digest and recent redacted messages.",
+            "annotations": { "readOnlyHint": true },
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "thread_id": { "type": "string", "description": "Conversation or group ID." },
+                    "question": { "type": "string", "description": "Question to ask about the conversation." },
+                    "range": { "type": "string", "enum": ["today", "7d", "30d"], "default": "7d" },
+                    "uid": { "type": "string" }
+                },
+                "required": ["thread_id", "question"],
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "zagi_call_list_ai_consent",
+            "description": "List all non-hidden conversations and groups currently opted-in for AI summarization.",
+            "annotations": { "readOnlyHint": true, "idempotentHint": true },
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "uid": { "type": "string" }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "zagi_call_ai_providers",
+            "description": "Inspect AI CLI and BYOK API provider readiness, or change the primary AI provider (never returns raw API keys).",
+            "annotations": { "readOnlyHint": false, "idempotentHint": true },
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "action": { "type": "string", "enum": ["status", "set_primary"], "default": "status" },
+                    "provider": {
+                        "type": "string",
+                        "enum": ["claude_cli", "agy_cli", "codex_cli", "anthropic_api", "openai_api", "gemini_api"],
+                        "description": "Primary provider ID when action is set_primary."
+                    },
+                    "uid": { "type": "string" }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "zagi_call_thread_details",
+            "description": "Get a 360-degree view of a conversation/group: metadata, AI consent, cached AI digest, relationship profile/user_note, and matching call recordings.",
+            "annotations": { "readOnlyHint": true, "idempotentHint": true },
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "thread_id": { "type": "string", "description": "Conversation or group ID." },
+                    "uid": { "type": "string" }
+                },
+                "required": ["thread_id"],
+                "additionalProperties": false
+            }
+        }),
     ]
 }
 
@@ -499,6 +621,9 @@ async fn call_tool(ctx: &McpContext, name: &str, args: &Value) -> Result<Value, 
                 "active_uid": uid,
                 "data_dir": ctx.data_dir.display().to_string(),
                 "visible_conversations": conv_count,
+                "recordings_dir": crate::call_recordings_dir().display().to_string(),
+                "recordings_count": crate::list_call_recordings().len(),
+                "auto_record_enabled": crate::call_engine::auto_record_calls_pref(&ctx.data_dir),
                 "ai_providers": probes
             }))
         }
@@ -686,6 +811,191 @@ async fn call_tool(ctx: &McpContext, name: &str, args: &Value) -> Result<Value, 
                     "chat_reminders": db.todo_list_from_chat_reminders()
                 })),
             }
+        }
+        "zagi_call_list_recordings" => {
+            let person = args["person_name"].as_str().map(str::trim).filter(|s| !s.is_empty());
+            let limit = args["limit"].as_u64().unwrap_or(50).clamp(1, 200) as usize;
+            Ok(build_recordings_payload(ctx, person, limit))
+        }
+        "zagi_call_manage_recording" => {
+            let action = args["action"]
+                .as_str()
+                .ok_or_else(|| (-32602, "Missing required parameter: action".to_string()))?;
+            let rec_dir = crate::call_recordings_dir();
+            match action {
+                "stop_playback" => {
+                    crate::stop_call_recording_playback();
+                    Ok(json!({ "stopped": true }))
+                }
+                "reveal" => {
+                    let target = match args["path"].as_str().map(str::trim).filter(|s| !s.is_empty()) {
+                        Some(p) => resolve_recording_path(&rec_dir, p).map_err(|e| (-32602, e))?,
+                        None => rec_dir.clone(),
+                    };
+                    crate::reveal_call_recording(&target);
+                    Ok(json!({ "revealed": target.display().to_string() }))
+                }
+                "play" => {
+                    let raw = args["path"]
+                        .as_str()
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .ok_or_else(|| (-32602, "Missing required parameter: path".to_string()))?;
+                    let target = resolve_recording_path(&rec_dir, raw).map_err(|e| (-32602, e))?;
+                    crate::play_call_recording(&target).map_err(|e| (-32000, e))?;
+                    Ok(json!({ "playing": target.display().to_string() }))
+                }
+                "delete" => {
+                    let raw = args["path"]
+                        .as_str()
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .ok_or_else(|| (-32602, "Missing required parameter: path".to_string()))?;
+                    let target = resolve_recording_path(&rec_dir, raw).map_err(|e| (-32602, e))?;
+                    crate::delete_call_recording(&target).map_err(|e| (-32000, e))?;
+                    Ok(json!({ "deleted": target.display().to_string() }))
+                }
+                _ => Err((-32602, format!("Unknown recording action: {action}"))),
+            }
+        }
+        "zagi_call_auto_record" => {
+            let action = args["action"].as_str().unwrap_or("get");
+            match action {
+                "set" => {
+                    let enabled = args["enabled"]
+                        .as_bool()
+                        .ok_or_else(|| (-32602, "Missing required boolean parameter: enabled".to_string()))?;
+                    crate::call_engine::set_auto_record_calls_pref(&ctx.data_dir, enabled);
+                    Ok(json!({
+                        "auto_record_enabled": enabled,
+                        "recordings_dir": crate::call_recordings_dir().display().to_string()
+                    }))
+                }
+                _ => Ok(json!({
+                    "auto_record_enabled": crate::call_engine::auto_record_calls_pref(&ctx.data_dir),
+                    "recordings_dir": crate::call_recordings_dir().display().to_string()
+                })),
+            }
+        }
+        "zagi_call_devices" => {
+            let action = args["action"].as_str().unwrap_or("list");
+            match action {
+                "set_camera" => {
+                    let cam = args["camera"]
+                        .as_str()
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .ok_or_else(|| (-32602, "Missing required parameter: camera".to_string()))?;
+                    crate::call_engine::save_camera_device_pref(&ctx.data_dir, cam);
+                    Ok(json!({ "camera": cam }))
+                }
+                "set_audio" => {
+                    let inp = args["input"].as_str();
+                    let out = args["output"].as_str();
+                    if inp.is_none() && out.is_none() {
+                        return Err((-32602, "Provide at least one of: input, output".to_string()));
+                    }
+                    crate::call_engine::save_audio_device_pref(&ctx.data_dir, inp, out);
+                    let (mic, speaker) = crate::call_engine::saved_audio_device_prefs(&ctx.data_dir);
+                    Ok(json!({ "mic": mic, "speaker": speaker }))
+                }
+                _ => {
+                    let (mic, speaker) = crate::call_engine::saved_audio_device_prefs(&ctx.data_dir);
+                    let saved_camera = crate::call_engine::saved_camera_device_pref(&ctx.data_dir);
+                    let preferred_camera = crate::call_engine::preferred_camera_device(&ctx.data_dir);
+                    let cameras: Vec<Value> = crate::call_video::list_video_devices()
+                        .into_iter()
+                        .map(|d| json!({ "path": d.path, "label": d.label, "is_ir": d.is_ir }))
+                        .collect();
+                    Ok(json!({
+                        "saved_mic": mic,
+                        "saved_speaker": speaker,
+                        "saved_camera": saved_camera,
+                        "preferred_camera": preferred_camera,
+                        "auto_record_enabled": crate::call_engine::auto_record_calls_pref(&ctx.data_dir),
+                        "cameras": cameras
+                    }))
+                }
+            }
+        }
+        "zagi_call_ask_ai" => {
+            let tid = args["thread_id"]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| (-32602, "Missing required parameter: thread_id".to_string()))?;
+            let question = args["question"]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| (-32602, "Missing required parameter: question".to_string()))?;
+            let range = args["range"].as_str().unwrap_or("7d");
+            let (_, db) = ctx.open_db(uid_arg).map_err(|e| (-32000, e))?;
+            if is_thread_restricted(&db, tid) {
+                return Err((-32000, "Refused: conversation is hidden or PIN-locked.".into()));
+            }
+            let (from_ts, to_ts) = range_window_ms(range);
+            let router = load_router(&db);
+            let (_tx, rx) = watch::channel(false);
+            let res = ai::service::ask_thread(&db, &router, tid, None, from_ts, to_ts, question, rx)
+                .await
+                .map_err(|e| (-32000, e.to_string()))?;
+            Ok(json!({
+                "thread_id": tid,
+                "question": question,
+                "provider": res.provider.as_str(),
+                "msg_count": res.msg_count,
+                "answer": res.data
+            }))
+        }
+        "zagi_call_list_ai_consent" => {
+            let (_, db) = ctx.open_db(uid_arg).map_err(|e| (-32000, e))?;
+            list_consented_threads(&db).map_err(|e| (-32000, e))
+        }
+        "zagi_call_ai_providers" => {
+            let (_, db) = ctx.open_db(uid_arg).map_err(|e| (-32000, e))?;
+            let action = args["action"].as_str().unwrap_or("status");
+            if action == "set_primary" {
+                let prov_str = args["provider"]
+                    .as_str()
+                    .ok_or_else(|| (-32602, "Missing required parameter: provider".to_string()))?;
+                let kind: ProviderKind = serde_json::from_value(json!(prov_str))
+                    .map_err(|_| (-32602, format!("Unknown AI provider: {prov_str}")))?;
+                let mut cfg: AiConfig = db
+                    .setting("ai_config_json")
+                    .and_then(|s| serde_json::from_str(&s).ok())
+                    .unwrap_or_default();
+                cfg.priority.retain(|k| *k != kind);
+                cfg.priority.insert(0, kind);
+                let serialized = serde_json::to_string(&cfg).map_err(|e| (-32000, e.to_string()))?;
+                db.set_setting("ai_config_json", &serialized);
+                Ok(json!({ "primary": kind.as_str(), "updated": true }))
+            } else {
+                let router = load_router(&db);
+                let probes = router.probe_all().await;
+                let primary = router
+                    .config
+                    .priority
+                    .first()
+                    .map(|k| k.as_str())
+                    .unwrap_or("claude_cli");
+                Ok(json!({
+                    "primary": primary,
+                    "providers": probes
+                }))
+            }
+        }
+        "zagi_call_thread_details" => {
+            let tid = args["thread_id"]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| (-32602, "Missing required parameter: thread_id".to_string()))?;
+            let (_, db) = ctx.open_db(uid_arg).map_err(|e| (-32000, e))?;
+            if is_thread_restricted(&db, tid) {
+                return Err((-32000, "Refused: conversation is hidden or PIN-locked.".into()));
+            }
+            build_thread_details(&db, tid).map_err(|e| (-32000, e))
         }
         _ => Err((-32602, format!("Unknown tool: {name}"))),
     }
@@ -914,6 +1224,148 @@ fn read_thread_messages(
             "messages": items
         }))
     })?
+}
+
+fn build_recordings_payload(ctx: &McpContext, person_name: Option<&str>, limit: usize) -> Value {
+    let rec_dir = crate::call_recordings_dir();
+    let mut entries = match person_name {
+        Some(name) if !name.trim().is_empty() => crate::list_call_recordings_for_name(name),
+        _ => crate::list_call_recordings(),
+    };
+    entries.truncate(limit);
+    let total_size_bytes: u64 = entries.iter().map(|e| e.size_bytes).sum();
+    let items: Vec<Value> = entries
+        .into_iter()
+        .map(|e| {
+            let duration_label = e.duration_label();
+            json!({
+                "filename": e.filename,
+                "path": e.path.display().to_string(),
+                "zalo_name": e.zalo_name,
+                "date": e.date_str,
+                "time": e.time_str,
+                "duration_secs": e.duration_secs,
+                "duration_label": duration_label,
+                "size_bytes": e.size_bytes,
+                "modified_ms": e.modified_ms
+            })
+        })
+        .collect();
+    json!({
+        "recordings_dir": rec_dir.display().to_string(),
+        "auto_record_enabled": crate::call_engine::auto_record_calls_pref(&ctx.data_dir),
+        "playing_path": crate::playing_call_recording_path().map(|p| p.display().to_string()),
+        "count": items.len(),
+        "total_size_bytes": total_size_bytes,
+        "recordings": items
+    })
+}
+
+/// Resolves a recording path or filename and enforces that it stays strictly inside `rec_dir`.
+fn resolve_recording_path(rec_dir: &Path, raw: &str) -> Result<PathBuf, String> {
+    let candidate = Path::new(raw);
+    let joined = if candidate.is_absolute() {
+        candidate.to_path_buf()
+    } else {
+        rec_dir.join(candidate)
+    };
+    let canon_dir = std::fs::canonicalize(rec_dir).unwrap_or_else(|_| rec_dir.to_path_buf());
+    let canon_target = std::fs::canonicalize(&joined)
+        .map_err(|_| format!("Không tìm thấy file ghi âm: {raw}"))?;
+    if !canon_target.starts_with(&canon_dir) {
+        return Err("Từ chối thao tác: file nằm ngoài thư mục ZagiCall Recordings.".into());
+    }
+    Ok(canon_target)
+}
+
+fn list_consented_threads(db: &Db) -> Result<Value, String> {
+    db.with_bg_read(|conn| {
+        let mut stmt = conn
+            .prepare(
+                "SELECT c.id, c.name, c.conv_type, c.member_count, c.unread, c.last_ts, c.last_text
+                 FROM conversations c
+                 INNER JOIN ai_consent ac ON ac.thread_id = c.id
+                 WHERE ac.enabled = 1
+                   AND c.hidden = 0
+                   AND length(trim(c.pin_hash)) = 0
+                 ORDER BY c.last_ts DESC",
+            )
+            .map_err(|e| e.to_string())?;
+        let items: Vec<Value> = stmt
+            .query_map([], |r| {
+                Ok(json!({
+                    "thread_id": r.get::<_, String>(0)?,
+                    "name": r.get::<_, String>(1)?,
+                    "conv_type": r.get::<_, String>(2)?,
+                    "member_count": r.get::<_, i64>(3)?,
+                    "unread": r.get::<_, i64>(4)?,
+                    "last_ts": r.get::<_, i64>(5)?,
+                    "last_text": r.get::<_, String>(6)?
+                }))
+            })
+            .map_err(|e| e.to_string())?
+            .filter_map(Result::ok)
+            .collect();
+        Ok(json!({ "count": items.len(), "threads": items }))
+    })?
+}
+
+fn build_thread_details(db: &Db, thread_id: &str) -> Result<Value, String> {
+    let meta = db.with_bg_read(|conn| {
+        conn.query_row(
+            "SELECT c.id, c.name, c.conv_type, c.member_count, c.unread, c.last_ts, c.last_text,
+                    COALESCE(ac.enabled, 0)
+             FROM conversations c
+             LEFT JOIN ai_consent ac ON ac.thread_id = c.id
+             WHERE c.id = ?1",
+            params![thread_id],
+            |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, i64>(3)?,
+                    r.get::<_, i64>(4)?,
+                    r.get::<_, i64>(5)?,
+                    r.get::<_, String>(6)?,
+                    r.get::<_, i64>(7)? != 0,
+                ))
+            },
+        )
+        .map_err(|e| format!("Không tìm thấy hội thoại {thread_id}: {e}"))
+    })??;
+
+    let person_note = ai::store::get_person_note(db, thread_id).ok().flatten();
+    let recordings: Vec<Value> = crate::list_call_recordings_for_name(&meta.1)
+        .into_iter()
+        .take(20)
+        .map(|e| {
+            let dur = e.duration_label();
+            json!({
+                "filename": e.filename,
+                "path": e.path.display().to_string(),
+                "date": e.date_str,
+                "time": e.time_str,
+                "duration_secs": e.duration_secs,
+                "duration_label": dur,
+                "size_bytes": e.size_bytes
+            })
+        })
+        .collect();
+
+    Ok(json!({
+        "thread_id": meta.0,
+        "name": meta.1,
+        "conv_type": meta.2,
+        "member_count": meta.3,
+        "unread": meta.4,
+        "last_ts": meta.5,
+        "last_text": meta.6,
+        "ai_consented": meta.7,
+        "relationship_profile": person_note,
+        "recordings_count": recordings.len(),
+        "recordings": recordings
+    }))
 }
 
 /// Helper for packaging/docs: returns default path of `accounts_index.json`.

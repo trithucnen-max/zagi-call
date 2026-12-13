@@ -45,6 +45,7 @@ enum Cmd {
     Mute(bool),
     SpeakerOff(bool),
     Camera(bool),
+    RestartCamera,
     ScreenShareStart {
         capture: zalo_media::video::VideoCapture,
         portal: Option<crate::screen_portal::PortalCastSession>,
@@ -146,6 +147,18 @@ impl CallManager {
         };
         if let Some(call) = cur.as_ref() {
             let _ = call.cmd.send(Cmd::Camera(on));
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn restart_camera_if_on(&self) -> bool {
+        let Ok(cur) = self.current.lock() else {
+            return false;
+        };
+        if let Some(call) = cur.as_ref() {
+            let _ = call.cmd.send(Cmd::RestartCamera);
             true
         } else {
             false
@@ -1332,6 +1345,10 @@ pub fn set_camera(core: &AppCore, on: bool) -> bool {
     core.call.set_camera(on)
 }
 
+pub fn restart_camera_if_on(core: &AppCore) -> bool {
+    core.call.restart_camera_if_on()
+}
+
 /// Bật/tắt chia sẻ màn hình trong cuộc gọi 1:1:
 /// - Bật: mở hộp chọn màn hình/cửa sổ qua xdg-desktop-portal ScreenCast (`zbus` + PipeWire/GStreamer,
 ///   fallback `ffmpeg x11grab` trên X11), tạm dừng webcam (nhớ trạng thái cũ), tự nâng cấp cuộc gọi
@@ -1486,6 +1503,8 @@ struct DevicePrefs {
     speaker: String,
     #[serde(default)]
     camera: String,
+    #[serde(default)]
+    auto_record: bool,
 }
 
 fn device_prefs_path(data_dir: &std::path::Path) -> std::path::PathBuf {
@@ -1520,6 +1539,22 @@ pub fn saved_camera_device_pref(data_dir: &std::path::Path) -> String {
     load_device_prefs(data_dir).camera
 }
 
+pub fn auto_record_calls_pref(data_dir: &std::path::Path) -> bool {
+    load_device_prefs(data_dir).auto_record
+}
+
+pub fn set_auto_record_calls_pref(data_dir: &std::path::Path, enabled: bool) {
+    let mut prefs = load_device_prefs(data_dir);
+    prefs.auto_record = enabled;
+    let path = device_prefs_path(data_dir);
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if let Ok(s) = serde_json::to_string_pretty(&prefs) {
+        let _ = std::fs::write(path, s);
+    }
+}
+
 pub fn preferred_camera_device(data_dir: &std::path::Path) -> String {
     if let Ok(env_cam) = std::env::var("ZAGI_CAMERA") {
         if !env_cam.trim().is_empty() {
@@ -1527,8 +1562,22 @@ pub fn preferred_camera_device(data_dir: &std::path::Path) -> String {
         }
     }
     let prefs = load_device_prefs(data_dir);
-    if !prefs.camera.trim().is_empty() && std::path::Path::new(prefs.camera.trim()).exists() {
-        return prefs.camera.trim().to_string();
+    let saved = prefs.camera.trim();
+    if !saved.is_empty() {
+        #[cfg(target_os = "linux")]
+        {
+            if std::path::Path::new(saved).exists() {
+                return saved.to_string();
+            }
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            // On macOS (AVFoundation: "0:none", "1:none") and Windows (DirectShow: "video=..."),
+            // device identifiers are not filesystem paths, so Path::exists() would always be false.
+            if !saved.starts_with("/dev/") {
+                return saved.to_string();
+            }
+        }
     }
     crate::call_video::camera_device()
 }
@@ -3146,6 +3195,22 @@ async fn media_loop(
                             "sharing_screen": sharing_screen,
                             "speaker_off": speaker_off,
                         }));
+                    }
+                    Some(Cmd::RestartCamera) => {
+                        if cam_on && !sharing_screen {
+                            if let Some(cs) = cam_stop.take() {
+                                cs.store(true, Ordering::Relaxed);
+                            }
+                            let cs = Arc::new(AtomicBool::new(false));
+                            call_video::start_capture_with_preview(
+                                core.clone(),
+                                call_id,
+                                transport.clone(),
+                                cs.clone(),
+                                20,
+                            );
+                            cam_stop = Some(cs);
+                        }
                     }
                     Some(Cmd::ScreenShareStart { capture, portal }) => {
                         if !sharing_screen {

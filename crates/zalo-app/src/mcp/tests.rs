@@ -61,7 +61,7 @@ async fn mcp_initialize_discover_and_tools_list() {
 
     let tools = handle_request(&ctx, json!(3), "tools/list", &json!({})).await;
     let list = tools.result.unwrap()["tools"].as_array().unwrap().clone();
-    assert_eq!(list.len(), 12);
+    assert_eq!(list.len(), 20);
 
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -191,6 +191,97 @@ async fn mcp_todos_crud_and_invalid_params_code() {
     )
     .await;
     assert_eq!(del.result.unwrap()["structuredContent"]["deleted"], true);
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn mcp_recordings_auto_record_consent_and_thread_details() {
+    let (dir, ctx) = setup_test_ctx("rec_v201");
+
+    // Toggle auto-record on & read back
+    let set_on = handle_request(
+        &ctx,
+        json!(1),
+        "tools/call",
+        &json!({ "name": "zagi_call_auto_record", "arguments": { "action": "set", "enabled": true } }),
+    )
+    .await;
+    assert_eq!(set_on.result.unwrap()["structuredContent"]["auto_record_enabled"], true);
+
+    let get_rec = handle_request(
+        &ctx,
+        json!(2),
+        "tools/call",
+        &json!({ "name": "zagi_call_list_recordings", "arguments": { "limit": 10 } }),
+    )
+    .await;
+    assert_eq!(get_rec.result.unwrap()["structuredContent"]["auto_record_enabled"], true);
+
+    // Path traversal outside recordings dir is strictly refused
+    let traversal = handle_request(
+        &ctx,
+        json!(3),
+        "tools/call",
+        &json!({ "name": "zagi_call_manage_recording", "arguments": { "action": "delete", "path": "/etc/hosts" } }),
+    )
+    .await;
+    assert!(traversal.error.is_some());
+
+    // Set AI consent and verify list_ai_consent + thread_details
+    let consent = handle_request(
+        &ctx,
+        json!(4),
+        "tools/call",
+        &json!({ "name": "zagi_call_set_ai_consent", "arguments": { "thread_id": "u_hien", "enabled": true } }),
+    )
+    .await;
+    assert!(consent.error.is_none());
+
+    let list_c = handle_request(
+        &ctx,
+        json!(5),
+        "tools/call",
+        &json!({ "name": "zagi_call_list_ai_consent", "arguments": {} }),
+    )
+    .await;
+    let consented = list_c.result.unwrap()["structuredContent"]["threads"]
+        .as_array()
+        .unwrap()
+        .clone();
+    assert_eq!(consented.len(), 1);
+    assert_eq!(consented[0]["thread_id"], "u_hien");
+
+    let details = handle_request(
+        &ctx,
+        json!(6),
+        "tools/call",
+        &json!({ "name": "zagi_call_thread_details", "arguments": { "thread_id": "u_hien" } }),
+    )
+    .await;
+    let det_val = details.result.unwrap()["structuredContent"].clone();
+    assert_eq!(det_val["name"], "Vợ Hiền");
+    assert_eq!(det_val["ai_consented"], true);
+
+    // Hidden thread details are refused
+    let hidden_det = handle_request(
+        &ctx,
+        json!(7),
+        "tools/call",
+        &json!({ "name": "zagi_call_thread_details", "arguments": { "thread_id": "g_secret" } }),
+    )
+    .await;
+    assert_eq!(hidden_det.result.unwrap()["isError"], true);
+
+    // Recordings resource works
+    let res = handle_request(
+        &ctx,
+        json!(8),
+        "resources/read",
+        &json!({ "uri": "zagicall://recordings" }),
+    )
+    .await;
+    assert!(res.error.is_none());
 
     let _ = std::fs::remove_dir_all(&dir);
 }

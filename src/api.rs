@@ -4603,6 +4603,14 @@ pub fn set_video_device(path: &str) {
     zalo_app::call::set_video_device(&shared().core, path);
 }
 
+pub fn auto_record_calls() -> bool {
+    zalo_app::call::auto_record_calls(&shared().core)
+}
+
+pub fn set_auto_record_calls(enabled: bool) {
+    zalo_app::call::set_auto_record_calls(&shared().core, enabled);
+}
+
 pub async fn group_set_video_device(path: String) -> Result<Value, String> {
     zalo_app::call::set_video_device(&shared().core, &path);
     zalo_app::group_engine::restart_camera_if_on(&shared().core).await

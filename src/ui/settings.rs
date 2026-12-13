@@ -2251,6 +2251,43 @@ impl SettingsModalView {
                     apply_shell_patch(&st_sound_master, json!({ "sound": v }), Some(window), cx);
                 },
             ))
+            .child({
+                let st_auto_rec = self.store.clone();
+                let auto_rec_on = crate::api::auto_record_calls();
+                toggle_row(
+                    "set-auto-record-calls",
+                    IconKind::Mic,
+                    t(
+                        lang,
+                        "Tự động ghi âm cuộc gọi",
+                        "Auto-record calls",
+                    ),
+                    t(
+                        lang,
+                        "Tự động bắt đầu ghi âm ngay khi cuộc gọi 1:1 hoặc gọi nhóm kết nối và lưu vào Documents/ZagiCall Recordings",
+                        "Automatically start recording when 1:1 or group calls connect and save to Documents/ZagiCall Recordings",
+                    ),
+                    auto_rec_on,
+                    false,
+                    pal,
+                    move |v, _window, cx| {
+                        crate::api::set_auto_record_calls(v);
+                        st_auto_rec.update(cx, |s, cx| {
+                            let l = s.lang();
+                            s.show_toast(
+                                if v {
+                                    t(l, "Đã bật tự động ghi âm cuộc gọi", "Auto-record calls enabled")
+                                } else {
+                                    t(l, "Đã tắt tự động ghi âm cuộc gọi", "Auto-record calls disabled")
+                                },
+                                false,
+                                cx,
+                            );
+                            cx.notify();
+                        });
+                    },
+                )
+            })
             .child(
                 div()
                     .p(px(12.0))

@@ -917,8 +917,26 @@ fn handle_call_state(store: &Entity<AppStore>, payload: Value, cx: &mut App) {
         if c.name.is_empty() && !c.peer_uid.is_empty() {
             c.name = i18n::t(s.lang(), "Cuộc gọi Zalo", "Zalo Call").to_string();
         }
-        if state == "connected" && c.started_ms == 0 {
+        let just_connected = state == "connected" && c.started_ms == 0;
+        if just_connected {
             c.started_ms = now_ms();
+            if api::auto_record_calls() && !zalo_app::is_call_recording() {
+                if let Ok(path) = zalo_app::start_call_recording(&c.name) {
+                    let fname = path
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .unwrap_or("recording.wav")
+                        .to_string();
+                    s.show_toast(
+                        format!(
+                            "{} {fname}",
+                            i18n::t(s.lang(), "🔴 Tự động ghi âm:", "🔴 Auto-recording:")
+                        ),
+                        false,
+                        cx,
+                    );
+                }
+            }
         }
 
         let terminal = state == "ended" || state == "incoming-ended";
@@ -1212,6 +1230,32 @@ fn handle_group_call_state(store: &Entity<AppStore>, payload: Value, cx: &mut Ap
             .filter_map(|m| m.id.parse::<u32>().ok())
             .collect();
         g.speaking.retain(|ssrc| live.contains(ssrc));
+        let was_same_connected = s
+            .group_call
+            .as_ref()
+            .map(|p| p.call_id == g.call_id && p.state == "connected")
+            .unwrap_or(false);
+        if g.state == "connected"
+            && !was_same_connected
+            && api::auto_record_calls()
+            && !zalo_app::is_call_recording()
+        {
+            if let Ok(path) = zalo_app::start_call_recording(&g.name) {
+                let fname = path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("recording.wav")
+                    .to_string();
+                s.show_toast(
+                    format!(
+                        "{} {fname}",
+                        i18n::t(s.lang(), "🔴 Tự động ghi âm:", "🔴 Auto-recording:")
+                    ),
+                    false,
+                    cx,
+                );
+            }
+        }
         let incoming_notif = if g.incoming() && !was_same_incoming {
             Some((g.call_id.clone(), g.name.clone(), g.video))
         } else {

@@ -95,6 +95,15 @@ pub fn default_video_device(core: &AppCore) -> String {
 
 pub fn set_video_device(core: &AppCore, path: &str) {
     call_engine::save_camera_device_pref(&core.data_dir, path);
+    call_engine::restart_camera_if_on(core);
+}
+
+pub fn auto_record_calls(core: &AppCore) -> bool {
+    call_engine::auto_record_calls_pref(&core.data_dir)
+}
+
+pub fn set_auto_record_calls(core: &AppCore, enabled: bool) {
+    call_engine::set_auto_record_calls_pref(&core.data_dir, enabled);
 }
 
 /// Cuộc gọi đến đang đổ chuông (nếu có).
