@@ -1255,6 +1255,38 @@ impl ChatPaneView {
             },
         ));
 
+        // 3b. Tóm tắt hội thoại bằng AI (⌘⇧S)
+        let st_ai_hdr = self.store.clone();
+        actions = actions.child(header_action_btn(
+            "chat-hdr-ai",
+            t(lang, "Tóm tắt AI (⌘⇧S)", "AI Summary (⌘⇧S)"),
+            IconKind::Sparkles,
+            16.0,
+            false,
+            pal,
+            move |cx| {
+                let (active_tid, range) = {
+                    let s = st_ai_hdr.read(cx);
+                    (s.active.clone(), s.ai.selected_range)
+                };
+                if let Some(tid) = active_tid {
+                    st_ai_hdr.update(cx, |s, cx| {
+                        s.show_info = true;
+                        cx.notify();
+                    });
+                    if crate::api::ai_is_thread_consented(&tid) {
+                        crate::app::ai_actions::summarize_thread_now(
+                            st_ai_hdr.clone(),
+                            tid,
+                            range,
+                            false,
+                            cx,
+                        );
+                    }
+                }
+            },
+        ));
+
         // 4. Bật/tắt Panel Thông tin
         let st_info = self.store.clone();
         actions = actions.child(header_action_btn(

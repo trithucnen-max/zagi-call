@@ -7831,6 +7831,124 @@ pub fn reaction_emoji(code: &str) -> &'static str {
     }
 }
 
+// ==================== AI Relationship Intelligence Facade ====================
+
+pub fn ai_load_config() -> zalo_app::ai::AiConfig {
+    core()
+        .db
+        .setting("ai_config_json")
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
+}
+
+pub fn ai_save_config(cfg: &zalo_app::ai::AiConfig) -> Result<(), String> {
+    let raw = serde_json::to_string(cfg).map_err(|e| e.to_string())?;
+    core().db.set_setting("ai_config_json", &raw);
+    Ok(())
+}
+
+pub fn ai_load_api_keys() -> HashMap<zalo_app::ai::ProviderKind, String> {
+    let Some(master) = zalo_app::vault::load_or_create_master_key() else {
+        return HashMap::new();
+    };
+    let Some(blob) = core().db.setting("ai_api_keys_enc") else {
+        return HashMap::new();
+    };
+    zalo_app::ai::http::decrypt_api_keys(&master, &blob).unwrap_or_default()
+}
+
+pub fn ai_save_api_keys(keys: &HashMap<zalo_app::ai::ProviderKind, String>) -> Result<(), String> {
+    let master = zalo_app::vault::try_load_or_create_master_key()?;
+    let blob = zalo_app::ai::http::encrypt_api_keys(&master, keys)?;
+    core().db.set_setting("ai_api_keys_enc", &blob);
+    Ok(())
+}
+
+pub async fn ai_probe_providers() -> Vec<zalo_app::ai::ProviderProbe> {
+    let router = zalo_app::ai::ProviderRouter::new(ai_load_config(), ai_load_api_keys());
+    router.probe_all().await
+}
+
+pub fn ai_is_thread_consented(thread_id: &str) -> bool {
+    zalo_app::ai::store::is_thread_consented(&core().db, thread_id).unwrap_or(false)
+}
+
+pub fn ai_set_thread_consent(thread_id: &str, enabled: bool) -> Result<(), String> {
+    zalo_app::ai::store::set_thread_consent(&core().db, thread_id, enabled)
+}
+
+pub async fn ai_summarize_thread(
+    thread_id: String,
+    from_ts: i64,
+    to_ts: i64,
+    force_refresh: bool,
+    cancel: tokio::sync::watch::Receiver<bool>,
+) -> Result<zalo_app::ai::DigestResult<zalo_app::ai::ThreadDigest>, String> {
+    let router = zalo_app::ai::ProviderRouter::new(ai_load_config(), ai_load_api_keys());
+    zalo_app::ai::summarize_thread(&core().db, &router, &thread_id, from_ts, to_ts, force_refresh, cancel)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+pub async fn ai_summarize_period(
+    from_ts: i64,
+    to_ts: i64,
+    max_threads: usize,
+    cancel: tokio::sync::watch::Receiver<bool>,
+) -> Result<zalo_app::ai::PeriodDigest, String> {
+    let router = zalo_app::ai::ProviderRouter::new(ai_load_config(), ai_load_api_keys());
+    zalo_app::ai::summarize_period(&core().db, &router, from_ts, to_ts, max_threads, cancel)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+pub async fn ai_summarize_person(
+    person_uid: String,
+    from_ts: i64,
+    to_ts: i64,
+    cancel: tokio::sync::watch::Receiver<bool>,
+) -> Result<zalo_app::ai::DigestResult<zalo_app::ai::PersonProfile>, String> {
+    let router = zalo_app::ai::ProviderRouter::new(ai_load_config(), ai_load_api_keys());
+    zalo_app::ai::summarize_person(&core().db, &router, &person_uid, from_ts, to_ts, cancel)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+pub async fn ai_ask_thread(
+    thread_id: String,
+    existing_digest: Option<zalo_app::ai::ThreadDigest>,
+    from_ts: i64,
+    to_ts: i64,
+    question: String,
+    cancel: tokio::sync::watch::Receiver<bool>,
+) -> Result<zalo_app::ai::DigestResult<zalo_app::ai::AskAnswer>, String> {
+    let router = zalo_app::ai::ProviderRouter::new(ai_load_config(), ai_load_api_keys());
+    zalo_app::ai::ask_thread(
+        &core().db,
+        &router,
+        &thread_id,
+        existing_digest.as_ref(),
+        from_ts,
+        to_ts,
+        &question,
+        cancel,
+    )
+    .await
+    .map_err(|e| e.to_string())
+}
+
+pub fn ai_promote_commitment_to_todo(thread_id: &str, content: &str, due_ms: i64) -> Result<String, String> {
+    zalo_app::ai::store::promote_commitment_to_todo(&core().db, thread_id, content, due_ms)
+}
+
+pub fn ai_get_person_note(uid: &str) -> Option<zalo_app::ai::store::StoredPersonNote> {
+    zalo_app::ai::store::get_person_note(&core().db, uid).ok().flatten()
+}
+
+pub fn ai_save_person_user_note(uid: &str, user_note: &str) -> Result<(), String> {
+    zalo_app::ai::store::save_person_user_note(&core().db, uid, user_note)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

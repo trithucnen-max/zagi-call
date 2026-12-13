@@ -4,4 +4,5 @@
 //! - Video: thêm ở module `video` (H264).
 
 pub mod audio;
+pub mod recorder;
 pub mod video;

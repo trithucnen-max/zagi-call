@@ -755,7 +755,33 @@ fn init_schema(conn: &rusqlite::Connection) -> Result<(), String> {
                 tomb_key TEXT PRIMARY KEY,
                 deleted_at INTEGER NOT NULL
             );
-            CREATE INDEX IF NOT EXISTS idx_deleted_tombstones_at ON deleted_tombstones(deleted_at DESC);",
+            CREATE INDEX IF NOT EXISTS idx_deleted_tombstones_at ON deleted_tombstones(deleted_at DESC);
+            -- Tầng AI Relationship Intelligence (cách ly theo từng tài khoản trong DB SQLCipher).
+            CREATE TABLE IF NOT EXISTS ai_consent (
+                thread_id TEXT PRIMARY KEY,
+                enabled INTEGER NOT NULL DEFAULT 0,
+                updated_at INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS ai_digests (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                scope TEXT NOT NULL,
+                scope_key TEXT NOT NULL,
+                from_ts INTEGER NOT NULL,
+                to_ts INTEGER NOT NULL,
+                max_msg_ts INTEGER NOT NULL DEFAULT 0,
+                provider TEXT NOT NULL,
+                model TEXT NOT NULL DEFAULT '',
+                msg_count INTEGER NOT NULL DEFAULT 0,
+                payload TEXT NOT NULL,
+                created_at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_ai_digests_scope ON ai_digests(scope, scope_key, to_ts DESC);
+            CREATE TABLE IF NOT EXISTS ai_person_notes (
+                uid TEXT PRIMARY KEY,
+                profile TEXT NOT NULL DEFAULT '{}',
+                user_note TEXT NOT NULL DEFAULT '',
+                updated_at INTEGER NOT NULL DEFAULT 0
+            );",
         )
         .map_err(|e| e.to_string())?;
         // Di trú 1 lần mảng `settings['deleted_msg_ids']` cũ sang bảng `deleted_tombstones`.
@@ -2771,6 +2797,14 @@ impl Db {
             }
         }
         self.with_read(f)
+    }
+
+    pub(crate) fn with_write<T>(
+        &self,
+        f: impl FnOnce(&rusqlite::Connection) -> T,
+    ) -> Result<T, String> {
+        let guard = self.lock()?;
+        Ok(f(&guard))
     }
 
     /// Thực thi truy vấn tìm kiếm trên kết nối WAL tách biệt hoàn toàn với `read_conn`.

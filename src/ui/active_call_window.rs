@@ -2504,6 +2504,73 @@ impl ActiveCallWindowView {
                 ),
         );
 
+        // 4b: Ghi âm cuộc gọi (lưu vào ~/Documents/ZagiCall Recordings/<Tên zalo>_<Ngày>_<giờ>_<phút>_<giây>.wav)
+        let is_rec = zalo_app::is_call_recording();
+        let st_rec = self.store.clone();
+        row = row.child(
+            div()
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap(px(4.0))
+                .child(
+                    div()
+                        .id("ac-dock-record")
+                        .size(px(46.0))
+                        .rounded_full()
+                        .bg(if is_rec {
+                            hex(0xdc2626)
+                        } else {
+                            hexa(0xffffff, 0.11)
+                        })
+                        .border_1()
+                        .border_color(if is_rec {
+                            hex(0xfca5a5)
+                        } else {
+                            hexa(0xffffff, 0.16)
+                        })
+                        .hover(move |s| {
+                            s.bg(if is_rec {
+                                hex(0xb91c1c)
+                            } else {
+                                hexa(0xffffff, 0.22)
+                            })
+                        })
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .cursor_pointer()
+                        .on_click(move |_, _, cx| {
+                            call_actions::toggle_call_recording(st_rec.clone(), cx);
+                        })
+                        .child(if is_rec {
+                            div()
+                                .size(px(13.0))
+                                .rounded(px(3.0))
+                                .bg(hex(0xffffff))
+                        } else {
+                            div()
+                                .size(px(14.0))
+                                .rounded_full()
+                                .bg(hex(0xef4444))
+                        }),
+                )
+                .child(
+                    div()
+                        .text_size(px(11.0))
+                        .text_color(if is_rec {
+                            hex(0xfca5a5)
+                        } else {
+                            hex(0xb7d2f2)
+                        })
+                        .child(if is_rec {
+                            t(lang, "Đang ghi", "REC")
+                        } else {
+                            t(lang, "Ghi âm", "Record")
+                        }),
+                ),
+        );
+
         // 5: Thành viên (cuộc gọi nhóm)
         if is_group {
             let roster_open = self.show_roster;

@@ -11,7 +11,7 @@ zalo-media = { path = "../zalo-media" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 md5 = "0.7"
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "fs", "io-util"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "fs", "io-util", "io-std", "process"] }
 aes-gcm = "0.10"
 hkdf = "0.12"
 sha2 = "0.10"

@@ -31,7 +31,20 @@ use gpui::{
 use gpui_component::Root;
 
 #[cfg(target_os = "macos")]
-gpui::actions!(zagi_call, [AppQuit, OpenSettings, CloseActiveWindow]);
+gpui::actions!(
+    zagi_call,
+    [
+        AppQuit,
+        OpenSettings,
+        CloseActiveWindow,
+        NavMessages,
+        NavAiDigest,
+        NavContacts,
+        NavNotifications,
+        ToggleInfoPanel,
+        SummarizeActiveThread
+    ]
+);
 
 fn detect_display_hz(cx: &App) -> u32 {
     cx.primary_display()
@@ -418,6 +431,12 @@ fn main() {
                 KeyBinding::new("cmd-q", AppQuit, None),
                 KeyBinding::new("cmd-,", OpenSettings, None),
                 KeyBinding::new("cmd-w", CloseActiveWindow, None),
+                KeyBinding::new("cmd-1", NavMessages, None),
+                KeyBinding::new("cmd-2", NavAiDigest, None),
+                KeyBinding::new("cmd-3", NavContacts, None),
+                KeyBinding::new("cmd-4", NavNotifications, None),
+                KeyBinding::new("cmd-i", ToggleInfoPanel, None),
+                KeyBinding::new("cmd-shift-s", SummarizeActiveThread, None),
             ]);
             cx.set_menus(vec![
                 Menu::new("Zagi Call").items([
@@ -438,6 +457,18 @@ fn main() {
                         OsAction::SelectAll,
                     ),
                 ]),
+                Menu::new("View").items([
+                    MenuItem::action("Messages", NavMessages),
+                    MenuItem::action("AI Overview", NavAiDigest),
+                    MenuItem::action("Contacts", NavContacts),
+                    MenuItem::action("Notifications", NavNotifications),
+                    MenuItem::separator(),
+                    MenuItem::action("Toggle Inspector", ToggleInfoPanel),
+                ]),
+                Menu::new("Conversation").items([MenuItem::action(
+                    "Summarize with AI",
+                    SummarizeActiveThread,
+                )]),
                 Menu::new("Window").items([MenuItem::action("Close Window", CloseActiveWindow)]),
             ]);
             let store_quit = store.clone();
@@ -459,6 +490,64 @@ fn main() {
             cx.on_action(move |_: &CloseActiveWindow, cx| {
                 if let Some(win) = cx.active_window() {
                     let _ = win.update(cx, |_, window, _| window.remove_window());
+                }
+            });
+            for (tab_idx, action_kind) in [(0usize, 0u8), (5, 1), (1, 2), (2, 3)] {
+                let st_nav = store.clone();
+                match action_kind {
+                    0 => cx.on_action(move |_: &NavMessages, cx| {
+                        st_nav.update(cx, |s, cx| {
+                            if s.logged_in {
+                                s.rail_tab = tab_idx;
+                                cx.notify();
+                            }
+                        });
+                    }),
+                    1 => cx.on_action(move |_: &NavAiDigest, cx| {
+                        let logged = st_nav.update(cx, |s, cx| {
+                            if s.logged_in {
+                                s.rail_tab = tab_idx;
+                                cx.notify();
+                            }
+                            s.logged_in
+                        });
+                        if logged {
+                            app::ai_actions::probe_providers_now(st_nav.clone(), cx);
+                        }
+                    }),
+                    2 => cx.on_action(move |_: &NavContacts, cx| {
+                        st_nav.update(cx, |s, cx| {
+                            if s.logged_in {
+                                s.rail_tab = tab_idx;
+                                cx.notify();
+                            }
+                        });
+                    }),
+                    _ => cx.on_action(move |_: &NavNotifications, cx| {
+                        st_nav.update(cx, |s, cx| {
+                            if s.logged_in {
+                                s.rail_tab = tab_idx;
+                                cx.notify();
+                            }
+                        });
+                    }),
+                };
+            }
+            let st_info = store.clone();
+            cx.on_action(move |_: &ToggleInfoPanel, cx| {
+                st_info.update(cx, |s, cx| {
+                    if s.logged_in && s.active.is_some() {
+                        s.show_info = !s.show_info;
+                        cx.notify();
+                    }
+                });
+            });
+            let st_sum = store.clone();
+            cx.on_action(move |_: &SummarizeActiveThread, cx| {
+                let active_tid = st_sum.read(cx).active.clone();
+                let range = st_sum.read(cx).ai.selected_range;
+                if let Some(tid) = active_tid {
+                    app::ai_actions::summarize_thread_now(st_sum.clone(), tid, range, false, cx);
                 }
             });
         }

@@ -2,6 +2,8 @@
 //!
 //! Quản lý phiên đăng nhập, kho SQLCipher cục bộ, WebSocket realtime, đồng bộ lịch sử và cuộc gọi.
 
+pub mod ai;
+pub mod mcp;
 pub mod call;
 pub mod call_debug;
 pub mod call_engine;
@@ -24,6 +26,15 @@ pub mod vault;
 pub mod video_decode;
 
 pub use core::{default_data_dir, data_dir_from, AppCore, EventTx};
+pub use zalo_media::recorder::{
+    call_recordings_dir, delete_recording as delete_call_recording,
+    is_recording as is_call_recording, list_recordings as list_call_recordings,
+    list_recordings_for_name as list_call_recordings_for_name,
+    play_recording as play_call_recording, playing_recording_path as playing_call_recording_path,
+    reveal_in_folder as reveal_call_recording, start_recording as start_call_recording,
+    stop_recording as stop_call_recording, stop_recording_playback as stop_call_recording_playback,
+    RecordingEntry,
+};
 pub use zalo_media::video::resolve_media_tool;
 
 /// Cập nhật mức lọc ồn cuộc gọi (`"off" | "light" | "balanced" | "strong"`) theo thời gian thực.

@@ -74,7 +74,7 @@ Script sẽ:
 
 ## 4. Quy trình Phát hành & Triển khai CI/CD (Deployment Procedures)
 
-Tuân thủ quy trình 5 bước trước khi phát hành phiên bản mới lên GitHub `BasanCorp/zagi-call`:
+Tuân thủ quy trình 5 bước trước khi phát hành phiên bản mới lên GitHub `trithucnen-max/zagi-call`:
 
 1. **Chuẩn bị (Prepare):**
    - Chạy đầy đủ kiểm chứng:

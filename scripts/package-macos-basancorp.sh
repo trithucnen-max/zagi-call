@@ -19,8 +19,9 @@ if ! security find-identity -v -p codesigning | grep -q "$SIGN_IDENTITY"; then
   exit 1
 fi
 
-echo "==> Building release binary ($TARGET_ARCH)..."
+echo "==> Building release binaries ($TARGET_ARCH)..."
 cargo build --release --target "$TARGET_ARCH" --bin zagi-call
+cargo build --release --target "$TARGET_ARCH" -p zalo-app --bin zagi-call-mcp
 
 APP_DIR="dist/ZagiCall.app"
 rm -rf "$APP_DIR"
@@ -28,6 +29,7 @@ mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources" "$APP_DIR/Conte
 
 BIN="$APP_DIR/Contents/MacOS/zagi-call"
 cp "target/$TARGET_ARCH/release/zagi-call" "$BIN"
+cp "target/$TARGET_ARCH/release/zagi-call-mcp" "$APP_DIR/Contents/MacOS/zagi-call-mcp"
 cp assets/zagi-call.png "$APP_DIR/Contents/Resources/zagi-call.png"
 
 ICONSET="dist/Zagi Call.iconset"
@@ -70,8 +72,10 @@ cat > "$APP_DIR/Contents/Info.plist" <<EOF
 </plist>
 EOF
 
-echo "==> Signing $APP_DIR with '$SIGN_IDENTITY'..."
-codesign --force --deep --options runtime --timestamp --sign "$SIGN_IDENTITY" "$APP_DIR"
+echo "==> Signing $APP_DIR with '$SIGN_IDENTITY' (Hardened Runtime + mic/camera entitlements)..."
+codesign --force --deep --options runtime --timestamp \
+  --entitlements packaging/macos/entitlements.plist \
+  --sign "$SIGN_IDENTITY" "$APP_DIR"
 
 echo "==> Verifying signature..."
 codesign --verify --deep --strict --verbose=2 "$APP_DIR"

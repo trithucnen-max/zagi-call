@@ -34,11 +34,12 @@ pub const RAIL_TABS: &[(usize, &str, &str)] = &[
 
 pub fn rail_tab_label(tab: usize, lang: Lang) -> &'static str {
     match tab {
-        0 => t(lang, "Tin nhắn", "Messages"),
-        1 => t(lang, "Bạn bè", "Contacts"),
-        2 => t(lang, "Thông báo", "Notifications"),
+        0 => t(lang, "Tin nhắn (⌘1)", "Messages (⌘1)"),
+        1 => t(lang, "Bạn bè (⌘3)", "Contacts (⌘3)"),
+        2 => t(lang, "Thông báo (⌘4)", "Notifications (⌘4)"),
         4 => t(lang, "Tin nhắn thu hồi & Thùng rác", "Recalled & Trash"),
-        _ => t(lang, "Tin nhắn", "Messages"),
+        5 => t(lang, "Tổng quan AI (⌘2)", "AI Overview (⌘2)"),
+        _ => t(lang, "Tin nhắn (⌘1)", "Messages (⌘1)"),
     }
 }
 
@@ -66,67 +67,34 @@ fn rail_nav_btn(
     pal: Palette,
     on_click: impl Fn(&mut Window, &mut App) + 'static,
 ) -> AnyElement {
-    let (bg, border, icon_color, hover_bg) = if studio {
+    let is_ai_tab = id == "rail-tab-ai";
+    let (bg, border, icon_color, hover_bg) = if is_ai_tab {
         if active {
-            (
-                if pal.is_dark {
-                    pal.accent_soft
-                } else {
-                    pal.rail_active
-                },
-                if pal.is_dark {
-                    hexa(0x3f9bff, 0.42)
-                } else {
-                    hexa(0xffffff, 0.34)
-                },
-                if pal.is_dark {
-                    hex(0xffffff)
-                } else {
-                    hex(0xffffff)
-                },
-                if pal.is_dark {
-                    hexa(0x0b7cff, 0.24)
-                } else {
-                    pal.rail_active
-                },
-            )
+            (pal.ai_soft, pal.ai_border, pal.ai_fg, pal.ai_soft)
         } else {
             (
-                if pal.is_dark {
-                    hexa(0x0b7cff, 0.09)
-                } else {
-                    hexa(0xffffff, 0.14)
-                },
-                if pal.is_dark {
-                    hexa(0x0b7cff, 0.18)
-                } else {
-                    hexa(0xffffff, 0.24)
-                },
-                if pal.is_dark {
-                    pal.accent_fg
-                } else {
-                    hex(0xffffff)
-                },
-                if pal.is_dark {
-                    hexa(0x0b7cff, 0.22)
-                } else {
-                    hexa(0xffffff, 0.22)
-                },
+                gpui::transparent_black(),
+                gpui::transparent_black(),
+                pal.ai_fg,
+                pal.ai_soft,
+            )
+        }
+    } else if studio {
+        if active {
+            (pal.rail_active, pal.mine_border, pal.accent_fg, pal.rail_active)
+        } else {
+            (
+                gpui::transparent_black(),
+                gpui::transparent_black(),
+                pal.rail_fg,
+                pal.rail_hover,
             )
         }
     } else if active {
         (
             pal.rail_active,
-            if pal.is_dark {
-                hexa(0x3f9bff, 0.28)
-            } else {
-                hexa(0xffffff, 0.24)
-            },
-            if pal.is_dark {
-                pal.accent_fg
-            } else {
-                hex(0xffffff)
-            },
+            pal.mine_border,
+            pal.accent_fg,
             pal.rail_active,
         )
     } else {
@@ -161,11 +129,7 @@ fn rail_nav_btn(
 
     if let Some(label) = badge {
         if subtle_badge {
-            let (badge_bg, badge_fg) = if pal.is_dark {
-                (pal.surface3, pal.muted)
-            } else {
-                (hexa(0xffffff, 0.24), hex(0xffffff))
-            };
+            let (badge_bg, badge_fg) = (pal.surface3, pal.muted);
             btn = btn.child(
                 div()
                     .absolute()
@@ -174,9 +138,9 @@ fn rail_nav_btn(
                     .child(
                         count_badge(label, badge_bg, badge_fg, false)
                             .h(px(15.0))
-                            .min_w(px(15.0))
-                            .text_size(px(9.0))
-                            .line_height(px(9.0)),
+                            .min_w(px(16.0))
+                            .text_size(px(10.5))
+                            .line_height(px(11.0)),
                     ),
             );
         } else {
@@ -401,6 +365,40 @@ pub fn render_rail(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App)
         },
     );
 
+    // Tab 5: Tổng quan AI (AI Relationship Overview & Needs Reply)
+    let st_ai = store.clone();
+    let tab_ai = rail_nav_btn(
+        "rail-tab-ai",
+        rail_tab_label(5, lang),
+        IconKind::Sparkles,
+        20.0,
+        13.0,
+        current_tab == 5,
+        false,
+        None,
+        false,
+        pal,
+        move |_, cx| {
+            st_ai.update(cx, |s, cx| {
+                let was_ai = s.rail_tab == 5;
+                s.chat_menu = false;
+                if s.compact_layout {
+                    if was_ai && s.compact_sidebar_open {
+                        s.compact_sidebar_open = false;
+                    } else {
+                        s.rail_tab = 5;
+                        s.compact_sidebar_open = true;
+                        s.sidebar_drawer_gen = s.sidebar_drawer_gen.wrapping_add(1);
+                    }
+                } else {
+                    s.rail_tab = 5;
+                }
+                cx.notify();
+            });
+            crate::app::ai_actions::probe_providers_now(st_ai.clone(), cx);
+        },
+    );
+
     // Tab 2: Thông báo
     let st2 = store.clone();
     let tab_notifs = rail_nav_btn(
@@ -486,46 +484,13 @@ pub fn render_rail(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App)
         _ => t(lang, "Thiết lập", "Settings").into(),
     };
     let (set_bg, set_border, set_icon_color, set_hover_bg) = if settings_open {
-        (
-            if pal.is_dark {
-                pal.accent_soft
-            } else {
-                pal.rail_active
-            },
-            if pal.is_dark {
-                hexa(0x3f9bff, 0.42)
-            } else {
-                hexa(0xffffff, 0.34)
-            },
-            hex(0xffffff),
-            if pal.is_dark {
-                hexa(0x0b7cff, 0.24)
-            } else {
-                pal.rail_active
-            },
-        )
+        (pal.rail_active, pal.mine_border, pal.accent_fg, pal.rail_active)
     } else {
         (
-            if pal.is_dark {
-                hexa(0x0b7cff, 0.09)
-            } else {
-                hexa(0xffffff, 0.14)
-            },
-            if pal.is_dark {
-                hexa(0x0b7cff, 0.18)
-            } else {
-                hexa(0xffffff, 0.24)
-            },
-            if pal.is_dark {
-                pal.accent_fg
-            } else {
-                hex(0xffffff)
-            },
-            if pal.is_dark {
-                hexa(0x0b7cff, 0.22)
-            } else {
-                hexa(0xffffff, 0.22)
-            },
+            gpui::transparent_black(),
+            gpui::transparent_black(),
+            pal.rail_fg,
+            pal.rail_hover,
         )
     };
     let mut btn_settings = div()
@@ -587,50 +552,13 @@ pub fn render_rail(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App)
         crate::api::MAX_SAVED_ACCOUNTS,
     );
     let (acc_bg, acc_border, acc_icon_color, acc_hover_bg) = if account_switcher_open {
-        (
-            if pal.is_dark {
-                hexa(0x0b7cff, 0.24)
-            } else {
-                hexa(0xffffff, 0.28)
-            },
-            if pal.is_dark {
-                hexa(0x3b9eff, 0.55)
-            } else {
-                hexa(0xffffff, 0.45)
-            },
-            if pal.is_dark {
-                pal.accent_fg
-            } else {
-                hex(0xffffff)
-            },
-            if pal.is_dark {
-                hexa(0x0b7cff, 0.30)
-            } else {
-                hexa(0xffffff, 0.32)
-            },
-        )
+        (pal.rail_active, pal.mine_border, pal.accent_fg, pal.rail_active)
     } else {
         (
-            if pal.is_dark {
-                hexa(0xffffff, 0.04)
-            } else {
-                hexa(0xffffff, 0.14)
-            },
-            if pal.is_dark {
-                hexa(0xffffff, 0.08)
-            } else {
-                hexa(0xffffff, 0.16)
-            },
-            if pal.is_dark {
-                pal.muted
-            } else {
-                hexa(0xffffff, 0.88)
-            },
-            if pal.is_dark {
-                hexa(0x0b7cff, 0.20)
-            } else {
-                hexa(0xffffff, 0.22)
-            },
+            gpui::transparent_black(),
+            gpui::transparent_black(),
+            pal.rail_fg,
+            pal.rail_hover,
         )
     };
     let mut btn_accounts = div()
@@ -676,7 +604,7 @@ pub fn render_rail(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App)
                 .flex()
                 .items_center()
                 .justify_center()
-                .text_size(px(9.5))
+                .text_size(px(10.5))
                 .font_weight(FontWeight::BOLD)
                 .text_color(pal.accent_ink)
                 .child(count_text),
@@ -692,7 +620,7 @@ pub fn render_rail(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App)
         .flex_shrink_0()
         .bg(pal.rail)
         .border_r_1()
-        .border_color(pal.line_soft)
+        .border_color(pal.border)
         .flex()
         .flex_col()
         .items_center()
@@ -700,6 +628,7 @@ pub fn render_rail(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App)
         .gap(px(5.0))
         .child(me_btn)
         .child(tab_chat)
+        .child(tab_ai)
         .child(tab_contacts)
         .child(tab_notifs)
         .child(tab_trash)

@@ -2,10 +2,10 @@
   "use strict";
 
   const REPO_LATEST_JSON =
-    "https://github.com/basancorp/zagi-call/releases/latest/download/latest.json";
+    "https://github.com/trithucnen-max/zagi-call/releases/latest/download/latest.json";
   const GITHUB_API_LATEST =
-    "https://api.github.com/repos/basancorp/zagi-call/releases/latest";
-  const RELEASES_PAGE = "https://github.com/basancorp/zagi-call/releases";
+    "https://api.github.com/repos/trithucnen-max/zagi-call/releases/latest";
+  const RELEASES_PAGE = "https://github.com/trithucnen-max/zagi-call/releases";
 
   // 6 plateau midpoints along the normalized [0..1] GSAP master timeline (duration 5.75)
   const SLIDE_ANCHORS = [0.0, 0.257, 0.431, 0.605, 0.779, 0.953];

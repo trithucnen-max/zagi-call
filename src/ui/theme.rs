@@ -99,6 +99,46 @@ pub fn hexa(v: u32, a: f32) -> Hsla {
     c.into()
 }
 
+/// Thang cỡ chữ chuẩn desktop theo Apple HIG (`typography.md`, sàn tối thiểu 11 px).
+#[allow(dead_code)]
+pub struct TypeScale;
+
+#[allow(dead_code)]
+impl TypeScale {
+    pub const CAPTION2: f32 = 11.0;
+    pub const CAPTION: f32 = 12.0;
+    pub const BODY: f32 = 13.0;
+    pub const MESSAGE: f32 = 14.0;
+    pub const SUBHEAD: f32 = 15.0;
+    pub const TITLE: f32 = 18.0;
+    pub const DISPLAY: f32 = 22.0;
+}
+
+/// Lưới khoảng cách 4 px thống nhất toàn giao diện.
+#[allow(dead_code)]
+pub struct Space;
+
+#[allow(dead_code)]
+impl Space {
+    pub const XS: f32 = 4.0;
+    pub const SM: f32 = 8.0;
+    pub const MD: f32 = 12.0;
+    pub const LG: f32 = 16.0;
+    pub const XL: f32 = 24.0;
+}
+
+/// Bán kính bo góc phân cấp theo kích thước thành phần.
+#[allow(dead_code)]
+pub struct Radius;
+
+#[allow(dead_code)]
+impl Radius {
+    pub const SM: f32 = 6.0;
+    pub const MD: f32 = 10.0;
+    pub const LG: f32 = 14.0;
+    pub const XL: f32 = 18.0;
+}
+
 /// Bảng màu toàn cục Zagi Call (Obsidian Dark & Light).
 #[derive(Clone, Copy, Debug)]
 pub struct Palette {
@@ -130,6 +170,12 @@ pub struct Palette {
     pub accent_fg: Hsla,
     pub accent_soft: Hsla,
     pub accent_ink: Hsla,
+    /// Lớp màu ngữ nghĩa dành riêng cho AI (tách biệt với xanh thương hiệu Zalo).
+    pub ai_accent: Hsla,
+    pub ai_fg: Hsla,
+    pub ai_soft: Hsla,
+    pub ai_border: Hsla,
+    pub ai_ink: Hsla,
     pub badge: Hsla,
     pub green: Hsla,
     pub mine: Hsla,
@@ -152,87 +198,97 @@ pub fn is_light_theme(theme: &str) -> bool {
         || (t.eq_ignore_ascii_case("system") && SYSTEM_LIGHT_APPEARANCE.load(Ordering::Relaxed))
 }
 
-/// Bảng màu Obsidian Dark (mặc định).
+/// Bảng màu Apple macOS Dark Vibrancy (đã kiểm định WCAG ≥ 4,5:1).
 pub fn dark_palette() -> Palette {
     Palette {
         is_dark: true,
-        bg: hex(0x070a10),
-        bg2: hex(0x0b0f17),
-        rail: hex(0x07090f),
-        rail_fg: hex(0x8a97ad),
+        bg: hex(0x111318),
+        bg2: hex(0x161922),
+        rail: hex(0x12151d),
+        rail_fg: hex(0x9aa7bd),
         rail_hover: hexa(0xffffff, 0.07),
-        rail_active: hexa(0x0b7cff, 0.16),
-        panel2: hex(0x121826),
-        chat_bg: hex(0x080c13),
-        surface: hex(0x111622),
-        surface2: hex(0x161d2b),
-        surface3: hex(0x1e283b),
-        glass: hexa(0x0e131e, 0.96),
-        border: hexa(0xffffff, 0.085),
+        rail_active: hexa(0x1a6ce8, 0.22),
+        panel2: hex(0x191d28),
+        chat_bg: hex(0x0f1117),
+        surface: hex(0x1c202b),
+        surface2: hex(0x232836),
+        surface3: hex(0x2c3244),
+        glass: hexa(0x161922, 0.94),
+        border: hexa(0xffffff, 0.09),
         line_soft: hexa(0xffffff, 0.055),
         border_strong: hexa(0xffffff, 0.16),
-        pinned_bg: hexa(0x101724, 0.82),
-        composer_bg: hexa(0x121927, 0.86),
-        hover_subtle: hexa(0xffffff, 0.065),
-        text: hex(0xeef3fb),
-        text2: hex(0xbcc7d9),
-        muted: hex(0x8a97ad),
-        faint: hex(0x6f7c93),
-        accent: hex(0x0b7cff),
-        accent2: hex(0x3f9bff),
+        pinned_bg: hexa(0x1a1e2a, 0.90),
+        composer_bg: hexa(0x1c202b, 0.96),
+        hover_subtle: hexa(0xffffff, 0.06),
+        text: hex(0xf2f5fa),
+        text2: hex(0xc2ccdc),
+        muted: hex(0x9aa7bd),
+        faint: hex(0x8d9bb2),
+        accent: hex(0x1a6ce8),
+        accent2: hex(0x3b82f6),
         accent_fg: hex(0x7cb9ff),
-        accent_soft: hexa(0x0b7cff, 0.16),
+        accent_soft: hexa(0x1a6ce8, 0.18),
         accent_ink: hex(0xffffff),
-        badge: hex(0xff3b3b),
+        ai_accent: hex(0x6344e6),
+        ai_fg: hex(0xb8aaff),
+        ai_soft: hexa(0x7c5cff, 0.18),
+        ai_border: hexa(0x9d86ff, 0.36),
+        ai_ink: hex(0xffffff),
+        badge: hex(0xc81e1e),
         green: hex(0x22c55e),
-        mine: hex(0x173e73),
-        mine_border: hexa(0x60a8ff, 0.30),
-        danger: hex(0xf05d67),
+        mine: hex(0x193f75),
+        mine_border: hexa(0x60a8ff, 0.28),
+        danger: hex(0xf87171),
         star: hex(0xeab954),
         amber: hex(0xf59e0b),
-        overlay: hexa(0x03060c, 0.68),
+        overlay: hexa(0x05070c, 0.66),
     }
 }
 
-/// Bảng màu giao diện Sáng (Light Theme).
+/// Bảng màu Apple macOS Light Neutral (đã kiểm định WCAG ≥ 4,5:1).
 pub fn light_palette() -> Palette {
     Palette {
         is_dark: false,
-        bg: hex(0xf4f4f2),
+        bg: hex(0xf5f5f7),
         bg2: hex(0xffffff),
-        rail: hex(0x0068ff),
-        rail_fg: hexa(0xffffff, 0.85),
-        rail_hover: hexa(0xffffff, 0.16),
-        rail_active: hexa(0xffffff, 0.24),
-        panel2: hex(0xf7f7f5),
-        chat_bg: hex(0xecebe7),
+        rail: hex(0xf2f2f7),
+        rail_fg: hex(0x4b5563),
+        rail_hover: hexa(0x0f172a, 0.06),
+        rail_active: hex(0xe1ecff),
+        panel2: hex(0xf5f5f7),
+        chat_bg: hex(0xf5f5f7),
         surface: hex(0xffffff),
-        surface2: hex(0xf4f4f2),
-        surface3: hex(0xe8e8e5),
-        glass: hexa(0xffffff, 0.96),
-        border: hexa(0x0f172a, 0.10),
-        line_soft: hexa(0x0f172a, 0.06),
-        border_strong: hexa(0x0f172a, 0.18),
-        pinned_bg: hex(0xf1f5f9),
+        surface2: hex(0xf2f2f7),
+        surface3: hex(0xe5e5ea),
+        glass: hexa(0xffffff, 0.94),
+        border: hexa(0x0f172a, 0.09),
+        line_soft: hexa(0x0f172a, 0.055),
+        border_strong: hexa(0x0f172a, 0.16),
+        pinned_bg: hex(0xf2f2f7),
         composer_bg: hex(0xffffff),
-        hover_subtle: hexa(0x0f172a, 0.06),
+        hover_subtle: hexa(0x0f172a, 0.05),
         text: hex(0x111827),
         text2: hex(0x374151),
-        muted: hex(0x6b7280),
-        faint: hex(0x8c95a3),
-        accent: hex(0x0068ff),
-        accent2: hex(0x1877ff),
-        accent_fg: hex(0x005ae0),
-        accent_soft: hexa(0x0068ff, 0.10),
+        muted: hex(0x4b5563),
+        faint: hex(0x5b6472),
+        accent: hex(0x0058d6),
+        accent2: hex(0x146be6),
+        accent_fg: hex(0x0055d4),
+        accent_soft: hexa(0x0058d6, 0.10),
         accent_ink: hex(0xffffff),
-        badge: hex(0xff3b3b),
-        green: hex(0x16a34a),
-        mine: hex(0xe5f1ff),
-        mine_border: hexa(0x0068ff, 0.18),
-        danger: hex(0xd92d20),
-        star: hex(0xd97706),
-        amber: hex(0xd97706),
-        overlay: hexa(0x0f172a, 0.42),
+        ai_accent: hex(0x5b3fd9),
+        ai_fg: hex(0x5b3fd9),
+        ai_soft: hex(0xf1edfd),
+        ai_border: hexa(0x5b3fd9, 0.28),
+        ai_ink: hex(0xffffff),
+        badge: hex(0xc81e1e),
+        green: hex(0x15803d),
+        mine: hex(0xe1ecff),
+        mine_border: hexa(0x0058d6, 0.16),
+        danger: hex(0xc81e1e),
+        star: hex(0xb45309),
+        amber: hex(0xb45309),
+        overlay: hexa(0x0f172a, 0.38),
     }
 }
 
@@ -404,6 +460,54 @@ mod tests {
         for data in fonts {
             assert!(data.len() > 32_768);
             assert!(data.starts_with(&[0x00, 0x01, 0x00, 0x00]));
+        }
+    }
+
+    fn hsla_to_luminance(c: Hsla) -> f64 {
+        let rgba: gpui::Rgba = c.into();
+        let lin = |ch: f32| -> f64 {
+            let v = ch as f64;
+            if v <= 0.03928 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * lin(rgba.r) + 0.7152 * lin(rgba.g) + 0.0722 * lin(rgba.b)
+    }
+
+    fn wcag_contrast(fg: Hsla, bg: Hsla) -> f64 {
+        let l1 = hsla_to_luminance(fg);
+        let l2 = hsla_to_luminance(bg);
+        let (hi, lo) = if l1 >= l2 { (l1, l2) } else { (l2, l1) };
+        (hi + 0.05) / (lo + 0.05)
+    }
+
+    #[test]
+    fn palettes_meet_wcag_aa_contrast() {
+        for (name, p) in [("light", light_palette()), ("dark", dark_palette())] {
+            let pairs = [
+                ("text/bg2", p.text, p.bg2),
+                ("text2/bg2", p.text2, p.bg2),
+                ("muted/bg2", p.muted, p.bg2),
+                ("faint/bg2", p.faint, p.bg2),
+                ("faint/chat_bg", p.faint, p.chat_bg),
+                ("faint/surface", p.faint, p.surface),
+                ("accent_fg/bg2", p.accent_fg, p.bg2),
+                ("accent_ink/accent", p.accent_ink, p.accent),
+                ("accent_ink/badge", p.accent_ink, p.badge),
+                ("rail_fg/rail", p.rail_fg, p.rail),
+                ("danger/surface", p.danger, p.surface),
+                ("ai_fg/surface", p.ai_fg, p.surface),
+                ("ai_ink/ai_accent", p.ai_ink, p.ai_accent),
+            ];
+            for (pair, fg, bg) in pairs {
+                let ratio = wcag_contrast(fg, bg);
+                assert!(
+                    ratio >= 4.5,
+                    "{name} palette {pair} contrast {ratio:.2}:1 < 4.5:1"
+                );
+            }
         }
     }
 }

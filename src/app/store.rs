@@ -246,6 +246,8 @@ pub struct AppStore {
     pub media_cache_rev: u64,
     /// Cảnh báo khi OS Keyring không khả dụng (phiên đang chạy an toàn ở chế độ chỉ lưu RAM).
     pub keyring_warning: Option<String>,
+    /// Trạng thái AI Relationship Intelligence (probe CLI, tóm tắt hội thoại/thời gian/người).
+    pub ai: crate::app::ai_actions::AiState,
 }
 
 impl EventEmitter<AppEvent> for AppStore {}
@@ -472,6 +474,7 @@ impl AppStore {
             global_msg_search_limit: 20,
             media_cache_rev: 0,
             keyring_warning: None,
+            ai: crate::app::ai_actions::AiState::default(),
         }
     }
 
@@ -586,6 +589,7 @@ impl AppStore {
         self.todo_loading = false;
         self.show_info = false;
         self.person_card = None;
+        self.ai.cancel_and_reset();
 
         self.draft.clear();
         self.pending_attachments.clear();

@@ -2598,7 +2598,7 @@ impl GlobalModalsView {
                     .w_full()
                     .py(px(5.0))
                     .bg(pal.accent)
-                    .text_size(px(9.5))
+                    .text_size(px(10.5))
                     .font_weight(FontWeight::BOLD)
                     .text_color(pal.accent_ink)
                     .text_center()

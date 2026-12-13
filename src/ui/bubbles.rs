@@ -1569,7 +1569,7 @@ pub fn render_message_row(
                         .py(px(1.0))
                         .rounded_full()
                         .bg(pal.accent_soft)
-                        .text_size(px(9.5))
+                        .text_size(px(10.5))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(pal.accent_fg)
                         .child(icon(IconKind::EyeOff, 9.5, pal.accent_fg))
@@ -1900,7 +1900,7 @@ pub fn render_message_row(
                             .py(px(0.5))
                             .rounded_full()
                             .bg(badge_bg)
-                            .text_size(px(9.5))
+                            .text_size(px(10.5))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(badge_fg)
                             .child(badge_txt),

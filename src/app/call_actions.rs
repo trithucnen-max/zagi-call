@@ -986,6 +986,62 @@ pub fn call_hangup(store: Entity<AppStore>, cx: &mut App) {
     .detach();
 }
 
+/// Bật / tắt ghi âm cuộc gọi 1:1 hoặc nhóm; lưu WAV 16 kHz mono vào `~/Documents/ZagiCall Recordings`
+/// theo quy tắc `<Tên zalo>_<Ngày>_<giờ>_<phút>_<giây>.wav`.
+pub fn toggle_call_recording(store: Entity<AppStore>, cx: &mut App) {
+    if zalo_app::is_call_recording() {
+        let saved = zalo_app::stop_call_recording();
+        store.update(cx, |s, cx| {
+            if let Some(path) = saved {
+                let fname = path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("recording.wav");
+                s.show_toast(
+                    format!("✓ Đã lưu ghi âm: {fname} (Documents/ZagiCall Recordings)"),
+                    false,
+                    cx,
+                );
+            }
+            s.emit_active_call_window(cx);
+            cx.notify();
+        });
+        return;
+    }
+
+    let zalo_name = {
+        let s = store.read(cx);
+        if let Some(g) = s.group_call.as_ref() {
+            g.name.clone()
+        } else if let Some(c) = s.call_state.as_ref() {
+            c.name.clone()
+        } else {
+            "CuocGoiZalo".to_string()
+        }
+    };
+
+    match zalo_app::start_call_recording(&zalo_name) {
+        Ok(path) => {
+            let fname = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("recording.wav")
+                .to_string();
+            store.update(cx, |s, cx| {
+                s.show_toast(format!("🔴 Đang ghi âm: {fname}"), false, cx);
+                s.emit_active_call_window(cx);
+                cx.notify();
+            });
+        }
+        Err(err) => {
+            store.update(cx, |s, cx| {
+                s.show_toast(err, true, cx);
+                cx.notify();
+            });
+        }
+    }
+}
+
 pub fn call_toggle_mute(store: Entity<AppStore>, cx: &mut App) {
     let info = store.update(cx, |s, cx| {
         let c = s.call_state.as_mut()?;

@@ -740,7 +740,7 @@ impl InfoPanelView {
                             .py(px(1.0))
                             .rounded(px(4.0))
                             .bg(hexa(0x000000, 0.70))
-                            .text_size(px(9.5))
+                            .text_size(px(10.5))
                             .font_weight(FontWeight::BOLD)
                             .text_color(hex(0xffffff))
                             .child("GIF"),
@@ -950,7 +950,7 @@ impl InfoPanelView {
                     .items_center()
                     .justify_center()
                     .flex_shrink_0()
-                    .text_size(px(9.5))
+                    .text_size(px(10.5))
                     .font_weight(FontWeight::BOLD)
                     .text_color(hex(0xffffff))
                     .child(ext.chars().take(4).collect::<String>()),
@@ -1925,6 +1925,342 @@ impl Render for InfoPanelView {
             .flex()
             .flex_col()
             .gap(px(12.0));
+
+        // 0) TÓM TẮT & HỒ SƠ QUAN HỆ AI (opt-in theo hội thoại, tuân thủ HIG generative-ai.md)
+        {
+            let consented = api::ai_is_thread_consented(&tid);
+            let (selected_range, busy_this_thread, busy_this_person, digest_opt, profile_opt) = {
+                let s = self.store.read(cx);
+                (
+                    s.ai.selected_range,
+                    s.ai.busy_thread.as_deref() == Some(tid.as_str()),
+                    s.ai.busy_person.as_deref() == Some(tid.as_str()),
+                    s.ai.thread_digests.get(&tid).cloned(),
+                    if !is_group {
+                        s.ai.person_profiles.get(&tid).cloned()
+                    } else {
+                        None
+                    },
+                )
+            };
+            let st_ai_c = self.store.clone();
+            let tid_ai_c = tid.clone();
+            let st_ai_s = self.store.clone();
+            let tid_ai_s = tid.clone();
+            let st_ai_p = self.store.clone();
+            let tid_ai_p = tid.clone();
+
+            let mut ai_card = div()
+                .p(px(10.0))
+                .rounded(px(12.0))
+                .bg(pal.surface)
+                .border_1()
+                .border_color(if consented { pal.ai_border } else { pal.border })
+                .flex()
+                .flex_col()
+                .gap(px(8.0))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .child(
+                            div()
+                                .text_size(px(12.5))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(pal.ai_fg)
+                                .child(if is_group {
+                                    t(lang, "✦ Tóm tắt nhóm AI", "✦ AI Group Digest")
+                                } else {
+                                    t(lang, "✦ AI & Hồ sơ quan hệ", "✦ AI & Relationship")
+                                }),
+                        )
+                        .child(
+                            div()
+                                .id("info-ai-consent")
+                                .px(px(8.0))
+                                .py(px(3.0))
+                                .rounded(px(6.0))
+                                .bg(if consented { pal.ai_soft } else { pal.surface2 })
+                                .text_size(px(11.0))
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(if consented { pal.ai_fg } else { pal.muted })
+                                .cursor_pointer()
+                                .child(if consented {
+                                    t(lang, "✓ Đang bật", "✓ Enabled")
+                                } else {
+                                    t(lang, "Bật AI", "Enable AI")
+                                })
+                                .on_click(move |_, _, cx| {
+                                    crate::app::ai_actions::toggle_thread_consent_now(
+                                        st_ai_c.clone(),
+                                        tid_ai_c.clone(),
+                                        !consented,
+                                        cx,
+                                    );
+                                }),
+                        ),
+                );
+
+            if consented {
+                let mut btn_row = div().flex().items_center().gap(px(6.0)).child(
+                    div()
+                        .id("info-ai-summarize")
+                        .px(px(10.0))
+                        .py(px(5.0))
+                        .rounded(px(8.0))
+                        .bg(pal.ai_accent)
+                        .text_color(pal.ai_ink)
+                        .text_size(px(11.5))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .cursor_pointer()
+                        .child(if busy_this_thread {
+                            t(lang, "Đang tóm tắt…", "Summarizing…")
+                        } else {
+                            t(lang, "✦ Tóm tắt", "✦ Summarize")
+                        })
+                        .on_click(move |_, _, cx| {
+                            if !busy_this_thread {
+                                crate::app::ai_actions::summarize_thread_now(
+                                    st_ai_s.clone(),
+                                    tid_ai_s.clone(),
+                                    selected_range,
+                                    false,
+                                    cx,
+                                );
+                            }
+                        }),
+                );
+
+                if !is_group {
+                    btn_row = btn_row.child(
+                        div()
+                            .id("info-ai-person-profile")
+                            .px(px(10.0))
+                            .py(px(5.0))
+                            .rounded(px(8.0))
+                            .bg(pal.ai_soft)
+                            .border_1()
+                            .border_color(pal.ai_border)
+                            .text_color(pal.ai_fg)
+                            .text_size(px(11.5))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .cursor_pointer()
+                            .child(if busy_this_person {
+                                t(lang, "Đang phân tích…", "Analyzing…")
+                            } else {
+                                t(lang, "Hồ sơ quan hệ", "Relationship")
+                            })
+                            .on_click(move |_, _, cx| {
+                                if !busy_this_person {
+                                    crate::app::ai_actions::summarize_person_now(
+                                        st_ai_p.clone(),
+                                        tid_ai_p.clone(),
+                                        selected_range,
+                                        cx,
+                                    );
+                                }
+                            }),
+                    );
+                }
+                ai_card = ai_card.child(btn_row);
+            }
+
+            if let Some(d) = digest_opt {
+                if !d.data.summary.trim().is_empty() {
+                    ai_card = ai_card.child(
+                        div()
+                            .text_size(px(12.5))
+                            .text_color(pal.text)
+                            .child(d.data.summary),
+                    );
+                }
+                for pt in d.data.key_points.into_iter().take(5) {
+                    ai_card = ai_card.child(
+                        div()
+                            .text_size(px(11.5))
+                            .text_color(pal.text2)
+                            .child(format!("• {pt}")),
+                    );
+                }
+                ai_card = ai_card.child(
+                    div()
+                        .text_size(px(11.0))
+                        .text_color(pal.faint)
+                        .child(format!("✦ {} · {} tin", d.provider, d.msg_count)),
+                );
+            }
+
+            if let Some(p) = profile_opt {
+                ai_card = ai_card
+                    .child(
+                        div()
+                            .pt(px(6.0))
+                            .border_t_1()
+                            .border_color(pal.line_soft)
+                            .flex()
+                            .flex_col()
+                            .gap(px(4.0))
+                            .child(
+                                div()
+                                    .text_size(px(11.5))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(pal.ai_fg)
+                                    .child(format!(
+                                        "{}: {}",
+                                        t(lang, "Sắc thái quan hệ", "Tone"),
+                                        p.data.relationship_tone
+                                    )),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(12.0))
+                                    .text_color(pal.text2)
+                                    .child(p.data.relationship_summary),
+                            )
+                            .when(!p.data.suggested_followup.trim().is_empty(), |el| {
+                                el.child(
+                                    div()
+                                        .text_size(px(11.5))
+                                        .text_color(pal.accent_fg)
+                                        .child(format!(
+                                            "→ {}",
+                                            p.data.suggested_followup
+                                        )),
+                                )
+                            }),
+                    );
+            }
+
+            body = body.child(ai_card);
+        }
+
+        // 0b) GHI ÂM CUỘC GỌI CỦA NGƯỜI DÙNG / NHÓM NÀY (theo trình tự thời gian mới nhất trước)
+        let peer_display = thread.name.as_str();
+        if !peer_display.trim().is_empty() {
+            let user_recs = zalo_app::list_call_recordings_for_name(peer_display);
+            if !user_recs.is_empty() {
+                let playing_path = zalo_app::playing_call_recording_path();
+                let mut rec_card = div()
+                    .p(px(10.0))
+                    .rounded(px(12.0))
+                    .bg(pal.surface)
+                    .border_1()
+                    .border_color(pal.border)
+                    .flex()
+                    .flex_col()
+                    .gap(px(6.0))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .child(
+                                div()
+                                    .text_size(px(12.5))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(pal.text)
+                                    .child(format!(
+                                        "{} ({})",
+                                        t(lang, "🎙 Ghi âm cuộc gọi", "🎙 Call Recordings"),
+                                        user_recs.len()
+                                    )),
+                            )
+                            .child(
+                                div()
+                                    .id("info-rec-open-dir")
+                                    .text_size(px(11.0))
+                                    .text_color(pal.accent_fg)
+                                    .cursor_pointer()
+                                    .child(t(lang, "Mở thư mục", "Open folder"))
+                                    .on_click(move |_, _, _| {
+                                        zalo_app::reveal_call_recording(
+                                            &zalo_app::call_recordings_dir(),
+                                        );
+                                    }),
+                            ),
+                    );
+                for (ridx, rec) in user_recs.into_iter().take(8).enumerate() {
+                    let is_playing = playing_path.as_deref() == Some(rec.path.as_path());
+                    let p_play = rec.path.clone();
+                    let p_rev = rec.path.clone();
+                    let st_p = self.store.clone();
+                    let label = if rec.date_str.is_empty() {
+                        rec.duration_label()
+                    } else {
+                        format!("{} {} · {}", rec.date_str, rec.time_str, rec.duration_label())
+                    };
+                    rec_card = rec_card.child(
+                        div()
+                            .id(SharedString::from(format!("info-rec-row-{ridx}")))
+                            .p(px(6.0))
+                            .rounded(px(8.0))
+                            .bg(pal.surface2)
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .gap(px(6.0))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .text_size(px(11.5))
+                                    .text_color(pal.text2)
+                                    .truncate()
+                                    .child(label),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(4.0))
+                                    .child(
+                                        div()
+                                            .id(SharedString::from(format!("info-rec-play-{ridx}")))
+                                            .px(px(7.0))
+                                            .py(px(3.0))
+                                            .rounded(px(6.0))
+                                            .bg(if is_playing { pal.danger } else { pal.accent })
+                                            .text_color(pal.accent_ink)
+                                            .text_size(px(11.0))
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .cursor_pointer()
+                                            .child(if is_playing { "⏹" } else { "▶" })
+                                            .on_click(move |_, _, cx| {
+                                                if is_playing {
+                                                    zalo_app::stop_call_recording_playback();
+                                                } else if let Err(e) =
+                                                    zalo_app::play_call_recording(&p_play)
+                                                {
+                                                    st_p.update(cx, |s, cx| {
+                                                        s.show_toast(e, true, cx);
+                                                    });
+                                                    return;
+                                                }
+                                                st_p.update(cx, |_, cx| cx.notify());
+                                            }),
+                                    )
+                                    .child(
+                                        div()
+                                            .id(SharedString::from(format!("info-rec-rev-{ridx}")))
+                                            .px(px(6.0))
+                                            .py(px(3.0))
+                                            .rounded(px(6.0))
+                                            .bg(pal.surface3)
+                                            .text_color(pal.text2)
+                                            .text_size(px(11.0))
+                                            .cursor_pointer()
+                                            .child("⬇")
+                                            .on_click(move |_, _, _| {
+                                                zalo_app::reveal_call_recording(&p_rev);
+                                            }),
+                                    ),
+                            ),
+                    );
+                }
+                body = body.child(rec_card);
+            }
+        }
 
         // 1) THÀNH VIÊN NHÓM + QUẢN LÝ NHÓM + LINK THAM GIA (Group only)
         if is_group {

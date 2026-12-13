@@ -362,6 +362,7 @@ pub struct SidebarView {
     store: Entity<AppStore>,
     search_input: Entity<InputState>,
     recalled_search_input: Entity<InputState>,
+    ai_qa_input: Entity<InputState>,
     thread_scroll: UniformListScrollHandle,
     trash_scroll: ScrollHandle,
     trash_sub_tab: usize,
@@ -393,6 +394,8 @@ impl SidebarView {
             "Search chat or recalled text…",
         );
         let recalled_search_input = cx.new(|cx| InputState::new(window, cx).placeholder(rec_ph));
+        let ai_qa_ph = t(lang, "Hỏi AI về bản tóm tắt…", "Ask AI about this summary…");
+        let ai_qa_input = cx.new(|cx| InputState::new(window, cx).placeholder(ai_qa_ph));
 
         let mut subscriptions = Vec::new();
         subscriptions.push(cx.observe(&store, |_this, _store, cx| {
@@ -423,6 +426,7 @@ impl SidebarView {
             store,
             search_input,
             recalled_search_input,
+            ai_qa_input,
             thread_scroll: UniformListScrollHandle::new(),
             trash_scroll: ScrollHandle::new(),
             trash_sub_tab: 0,
@@ -1836,7 +1840,7 @@ impl SidebarView {
                                 .bg(pal.surface3)
                                 .border_1()
                                 .border_color(pal.bg2)
-                                .text_size(px(9.5))
+                                .text_size(px(10.5))
                                 .font_weight(FontWeight::BOLD)
                                 .text_color(pal.text2)
                                 .child(mcount.to_string()),
@@ -4345,6 +4349,14 @@ impl Render for SidebarView {
             1 => self.render_contacts_sidebar(pal, lang, cx),
             2 => self.render_notifications_pane(pal, lang, cx),
             4 => self.render_trash_pane(pal, lang, cx),
+            5 => crate::ui::ai_digest::render_ai_digest_pane(
+                &self.store,
+                &self.ai_qa_input,
+                pal,
+                lang,
+                window,
+                cx,
+            ),
             _ => self.render_threads_pane(pal, lang, window, cx),
         };
 
@@ -4597,7 +4609,7 @@ fn render_thread_row(
                 .py(px(1.0))
                 .rounded(px(4.0))
                 .bg(hexa(0xf59e0b, 0.16))
-                .text_size(px(9.5))
+                .text_size(px(10.5))
                 .font_weight(FontWeight::BOLD)
                 .text_color(pal.amber)
                 .flex_shrink_0()

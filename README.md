@@ -4,7 +4,7 @@
 > Không Electron · Không WebView · Gọn nhẹ, bảo mật tại chỗ cho **macOS · Windows · Linux**.  
 > **Bản quyền thuộc Basancorp** · Giấy phép mã nguồn mở **GPL-3.0-only**.
 
-[**Kho mã nguồn GitHub**](https://github.com/BasanCorp/zagi-call) · [**Bản phát hành (Releases)**](https://github.com/BasanCorp/zagi-call/releases) · [**Hướng dẫn sử dụng & Triển khai**](./docs/USER_GUIDE.md) · [**Hướng dẫn đóng gói**](./docs/PACKAGING.md)
+[**Kho mã nguồn GitHub**](https://github.com/trithucnen-max/zagi-call) · [**Bản phát hành (Releases)**](https://github.com/trithucnen-max/zagi-call/releases) · [**Hướng dẫn sử dụng & Triển khai**](./docs/USER_GUIDE.md) · [**Hướng dẫn đóng gói**](./docs/PACKAGING.md)
 
 Zagi Call được phát triển bởi **Basancorp** bằng **Rust** và **GPUI** (engine dựng giao diện GPU), biên dịch trực tiếp xuống API đồ họa gốc của từng hệ điều hành (**Metal** trên macOS, **DirectX** trên Windows, **Vulkan** trên Linux) để giữ giao diện 120Hz mượt mà, tiết kiệm RAM và không phụ thuộc trình duyệt nhúng.
 
@@ -23,13 +23,13 @@ Zagi Call được phát triển bởi **Basancorp** bằng **Rust** và **GPUI*
   - **Bảo vệ tệp tải về:** Tự động gắn cờ nguồn tải Internet (`com.apple.quarantine` trên macOS, `Zone.Identifier` trên Windows) và chuyển sang mở thư mục chứa tệp (`reveal_in_folder`) đối với tệp thực thi/kịch bản nguy hiểm thay vì chạy trực tiếp.
   - **3 lớp riêng tư & PIN ẩn hội thoại:** Chặn gửi trạng thái *Đang soạn*, *Đã nhận*, *Đã xem*; lưu tin nhắn thu hồi; ẩn hội thoại bảo vệ bằng mã PIN băm **Argon2id**.
   - **Tìm kiếm ngoại tuyến FTS5 tiếng Việt:** Hỗ trợ tìm cả có dấu lẫn không dấu (NFC/NFD) với kết nối SQLite WAL cô lập hoàn toàn khỏi luồng UI.
-- **Tự động cập nhật an toàn:** Tải qua HTTPS từ GitHub Releases (`BasanCorp/zagi-call`), kiểm tra **SHA-256** và chữ ký số **Ed25519** (`ring`).
+- **Tự động cập nhật an toàn:** Tải qua HTTPS từ GitHub Releases (`trithucnen-max/zagi-call`), kiểm tra **SHA-256** và chữ ký số **Ed25519** (`ring`).
 
 ---
 
 ## Tải về & Cài đặt
 
-Tải bộ cài đặt tại [**GitHub Releases**](https://github.com/BasanCorp/zagi-call/releases):
+Tải bộ cài đặt tại [**GitHub Releases**](https://github.com/trithucnen-max/zagi-call/releases):
 
 | Hệ điều hành | Đồ họa GPU | Gói cài đặt | Tự động cập nhật |
 |---|---|---|---|

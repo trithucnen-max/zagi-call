@@ -1232,6 +1232,7 @@ impl AudioEngine {
                                     let pkt_res = if muted_cap.load(Ordering::Relaxed) {
                                         enc.encode(&silence)
                                     } else {
+                                        crate::recorder::push_near_pcm(&pcm);
                                         enc.encode(&pcm)
                                     };
                                     if let Ok(pkt) = pkt_res {
@@ -1299,9 +1300,11 @@ impl AudioEngine {
                         let mut closed = false;
                         while let Some(mut pcm) = cap.recv_frame(&stop, &cap_reload) {
                             let pkt_res = if muted_cap.load(Ordering::Relaxed) {
+                                crate::recorder::push_near_pcm(&silence);
                                 enc.encode(&silence)
                             } else {
                                 dsp.process_frame(&mut pcm, &far_ref_cap);
+                                crate::recorder::push_near_pcm(&pcm);
                                 enc.encode(&pcm)
                             };
                             if let Ok(pkt) = pkt_res {
@@ -1491,6 +1494,7 @@ impl AudioEngine {
                             #[cfg(not(target_os = "linux"))]
                             if let Some(sink) = cpal_sink.as_ref() {
                                 far_ref.push_frame(&frame);
+                                crate::recorder::push_far_pcm(&frame);
                                 if !sink.write_pcm_16k(&frame) {
                                     drop(cpal_sink.take());
                                 }
@@ -1598,6 +1602,7 @@ impl AudioEngine {
 
 impl Drop for AudioEngine {
     fn drop(&mut self) {
+        let _ = crate::recorder::stop_recording();
         self.stop();
     }
 }
@@ -1976,6 +1981,7 @@ impl GroupAudioEngine {
                                     let pkt_res = if muted_cap.load(Ordering::Relaxed) {
                                         enc.encode(&silence)
                                     } else {
+                                        crate::recorder::push_near_pcm(&pcm);
                                         enc.encode(&pcm)
                                     };
                                     if let Ok(pkt) = pkt_res {
@@ -2071,9 +2077,11 @@ impl GroupAudioEngine {
                             let is_muted = muted_cap.load(Ordering::Relaxed);
                             let pkt_res = if is_muted {
                                 local_hold = 0;
+                                crate::recorder::push_near_pcm(&silence);
                                 enc.encode(&silence)
                             } else {
                                 dsp.process_frame(&mut pcm, &far_ref_cap);
+                                crate::recorder::push_near_pcm(&pcm);
                                 if frame_rms(&pcm) >= SPEAKING_RMS_THRESHOLD {
                                     local_hold = SPEAKING_HOLD_TICKS;
                                 } else {
@@ -2229,6 +2237,7 @@ impl GroupAudioEngine {
                         {
                             if let Some(mixed) = mixed_opt {
                                 far_ref.push_frame(&mixed);
+                                crate::recorder::push_far_pcm(&mixed);
                                 if let Some(sink) = cpal_sink.as_ref() {
                                     if !sink.write_pcm_16k(&mixed) {
                                         drop(cpal_sink.take());
@@ -2350,6 +2359,7 @@ impl GroupAudioEngine {
 
 impl Drop for GroupAudioEngine {
     fn drop(&mut self) {
+        let _ = crate::recorder::stop_recording();
         self.stop();
     }
 }

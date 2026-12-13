@@ -2348,23 +2348,10 @@ impl ComposerView {
 
         let store_img = self.store.clone();
         let store_file = self.store.clone();
-
-        let kbd_hint = if send_on_enter {
-            t(
-                lang,
-                "Enter gửi · Shift+Enter xuống dòng",
-                "Enter to send · Shift+Enter for new line",
-            )
-        } else {
-            t(
-                lang,
-                "Ctrl+Enter gửi · Enter xuống dòng",
-                "Ctrl+Enter to send · Enter for new line",
-            )
-        };
+        let _ = send_on_enter;
 
         // Thanh công cụ khung soạn tin:
-        // ĐÚNG 4 nút: Biểu cảm gộp (Emoji · Sticker · GIF), Gửi ảnh, Gửi tệp, Định dạng Aa + gợi ý phím tắt bên phải.
+        // ĐÚNG 4 nút: Biểu cảm gộp (Emoji · Sticker · GIF), Gửi ảnh, Gửi tệp, Định dạng Aa.
         div()
             .flex()
             .items_center()
@@ -2515,15 +2502,6 @@ impl ComposerView {
                         this.focus_draft(window, cx);
                     }))
                     .child("Aa"),
-            )
-            .child(div().flex_1())
-            .child(
-                div()
-                    .pr(px(4.0))
-                    .text_size(px(10.0))
-                    .text_color(pal.faint)
-                    .whitespace_nowrap()
-                    .child(kbd_hint),
             )
             .into_any_element()
     }

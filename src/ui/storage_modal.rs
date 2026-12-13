@@ -877,7 +877,7 @@ impl Render for StorageModalView {
                                     .py(px(1.0))
                                     .rounded_full()
                                     .bg(pal.accent_soft)
-                                    .text_size(px(9.5))
+                                    .text_size(px(10.5))
                                     .font_weight(FontWeight::MEDIUM)
                                     .text_color(pal.accent_fg)
                                     .child(if is_custom_dl {
@@ -1193,7 +1193,7 @@ impl Render for StorageModalView {
                                             .py(px(1.0))
                                             .rounded_full()
                                             .bg(hexa(0x22c55e, 0.14))
-                                            .text_size(px(9.5))
+                                            .text_size(px(10.5))
                                             .font_weight(FontWeight::MEDIUM)
                                             .text_color(pal.green)
                                             .child(t(lang, "An toàn xoá", "Safe to clear")),

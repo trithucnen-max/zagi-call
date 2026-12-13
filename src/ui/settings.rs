@@ -27,6 +27,7 @@ enum SettingsTab {
     Privacy,
     Sound,
     QuickReply,
+    Ai,
     System,
 }
 
@@ -36,17 +37,19 @@ impl SettingsTab {
             1 => Self::Privacy,
             2 => Self::Sound,
             3 => Self::QuickReply,
-            4 => Self::System,
+            4 => Self::Ai,
+            5 => Self::System,
             _ => Self::General,
         }
     }
 
-    fn all() -> [Self; 5] {
+    fn all() -> [Self; 6] {
         [
             Self::General,
             Self::Privacy,
             Self::Sound,
             Self::QuickReply,
+            Self::Ai,
             Self::System,
         ]
     }
@@ -57,6 +60,7 @@ impl SettingsTab {
             Self::Privacy => "set-tab-privacy",
             Self::Sound => "set-tab-sound",
             Self::QuickReply => "set-tab-quickreply",
+            Self::Ai => "set-tab-ai",
             Self::System => "set-tab-system",
         }
     }
@@ -67,7 +71,19 @@ impl SettingsTab {
             Self::Privacy => t(lang, "Riêng tư", "Privacy"),
             Self::Sound => t(lang, "Âm thanh", "Sound"),
             Self::QuickReply => t(lang, "Phản hồi", "Quick Reply"),
+            Self::Ai => t(lang, "Trợ lý AI", "AI Assistant"),
             Self::System => t(lang, "Hệ thống", "System"),
+        }
+    }
+
+    fn icon_kind(self) -> IconKind {
+        match self {
+            Self::General => IconKind::Settings,
+            Self::Privacy => IconKind::Info,
+            Self::Sound => IconKind::Bell,
+            Self::QuickReply => IconKind::Chat,
+            Self::Ai => IconKind::Sparkles,
+            Self::System => IconKind::Sync,
         }
     }
 }
@@ -662,6 +678,11 @@ pub struct SettingsModalView {
     pin_input: Entity<InputState>,
     qr_input: Entity<InputState>,
     qr_edit_input: Entity<InputState>,
+    ai_key_openai: Entity<InputState>,
+    ai_key_anthropic: Entity<InputState>,
+    ai_key_gemini: Entity<InputState>,
+    ai_add_picker_open: bool,
+    ai_adding_kind: Option<zalo_app::ai::ProviderKind>,
     editing_qr_idx: Option<usize>,
     release_preview_open: bool,
     release_diff_only: bool,
@@ -698,6 +719,21 @@ impl SettingsModalView {
                 "Nhập nội dung phản hồi nhanh…",
                 "Enter quick reply message…",
             ))
+        });
+        let ai_key_openai = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("sk-… (OpenAI API key)")
+                .masked(true)
+        });
+        let ai_key_anthropic = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("sk-ant-… (Anthropic API key)")
+                .masked(true)
+        });
+        let ai_key_gemini = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("AIza… (Gemini API key)")
+                .masked(true)
         });
 
         let mut subs = Vec::new();
@@ -746,6 +782,11 @@ impl SettingsModalView {
             pin_input,
             qr_input,
             qr_edit_input,
+            ai_key_openai,
+            ai_key_anthropic,
+            ai_key_gemini,
+            ai_add_picker_open: false,
+            ai_adding_kind: None,
             editing_qr_idx: None,
             release_preview_open: false,
             release_diff_only: true,
@@ -2679,6 +2720,387 @@ impl SettingsModalView {
     // Tab 5: Hệ thống (System)
     // -----------------------------------------------------------------------
 
+    fn render_ai_tab(&self, lang: Lang, pal: Palette, cx: &mut Context<Self>) -> AnyElement {
+        let (probes, probing) = {
+            let s = self.store.read(cx);
+            (s.ai.probes.clone(), s.ai.probing)
+        };
+        let st_probe = self.store.clone();
+        let view_add = cx.entity().clone();
+        let add_open = self.ai_add_picker_open;
+        let adding_kind = self.ai_adding_kind;
+
+        let ready_probes: Vec<_> = probes.iter().filter(|p| p.status.is_ready()).cloned().collect();
+        let inactive_probes: Vec<_> = probes.iter().filter(|p| !p.status.is_ready()).cloned().collect();
+
+        let mut list = div().flex().flex_col().gap(px(8.0));
+
+        if probes.is_empty() {
+            list = list.child(
+                div()
+                    .p(px(12.0))
+                    .rounded(px(10.0))
+                    .bg(pal.surface2)
+                    .text_size(px(12.5))
+                    .text_color(pal.muted)
+                    .child(t(
+                        lang,
+                        "Bấm \"Kiểm tra kết nối\" để tải các kết nối AI sẵn có trên máy (Claude Code, Antigravity, Codex, API key).",
+                        "Click \"Check Connections\" to load ready AI connections on this machine.",
+                    )),
+            );
+        } else if ready_probes.is_empty() {
+            list = list.child(
+                div()
+                    .p(px(12.0))
+                    .rounded(px(10.0))
+                    .bg(pal.surface2)
+                    .text_size(px(12.5))
+                    .text_color(pal.muted)
+                    .child(t(
+                        lang,
+                        "Chưa có kết nối AI nào sẵn sàng. Bấm \"+ Thêm kết nối\" để nhập API key hoặc cài CLI.",
+                        "No ready AI connections found. Click \"+ Add Connection\" to add an API key or install a CLI.",
+                    )),
+            );
+        } else {
+            for (idx, p) in ready_probes.into_iter().enumerate() {
+                let is_primary = idx == 0;
+                let p_kind = p.kind;
+                let st_primary = self.store.clone();
+                let is_api = !p.kind.is_cli();
+                let badge_text = match &p.status {
+                    zalo_app::ai::ProviderStatus::Ready { detail } => {
+                        format!("Sẵn sàng · {detail}")
+                    }
+                    _ => String::new(),
+                };
+                let st_del = self.store.clone();
+                let mut right_controls = div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0))
+                    .child(
+                        div()
+                            .px(px(8.0))
+                            .py(px(3.0))
+                            .rounded(px(6.0))
+                            .bg(pal.ai_soft)
+                            .text_size(px(11.0))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(pal.ai_fg)
+                            .child(badge_text),
+                    )
+                    .child(
+                        div()
+                            .id(SharedString::from(format!("set-ai-primary-{idx}")))
+                            .px(px(8.0))
+                            .py(px(3.0))
+                            .rounded(px(6.0))
+                            .bg(if is_primary { pal.ai_accent } else { pal.surface2 })
+                            .text_size(px(11.0))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(if is_primary { pal.ai_ink } else { pal.text2 })
+                            .cursor_pointer()
+                            .child(if is_primary {
+                                t(lang, "✓ Mặc định", "✓ Primary")
+                            } else {
+                                t(lang, "Đặt mặc định", "Set primary")
+                            })
+                            .on_click(move |_, _, cx| {
+                                if !is_primary {
+                                    crate::app::ai_actions::set_primary_provider_now(
+                                        st_primary.clone(),
+                                        p_kind,
+                                        cx,
+                                    );
+                                }
+                            }),
+                    );
+                if is_api {
+                    right_controls = right_controls.child(
+                        div()
+                            .id(SharedString::from(format!("set-ai-del-key-{idx}")))
+                            .px(px(8.0))
+                            .py(px(3.0))
+                            .rounded(px(6.0))
+                            .bg(pal.surface2)
+                            .border_1()
+                            .border_color(pal.danger)
+                            .text_color(pal.danger)
+                            .text_size(px(11.0))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .cursor_pointer()
+                            .child(t(lang, "Xoá API", "Delete"))
+                            .on_click(move |_, _, cx| {
+                                crate::app::ai_actions::delete_api_key_now(
+                                    st_del.clone(),
+                                    p_kind,
+                                    cx,
+                                );
+                            }),
+                    );
+                }
+
+                list = list.child(
+                    div()
+                        .id(SharedString::from(format!("set-ai-prov-{idx}")))
+                        .p(px(12.0))
+                        .rounded(px(10.0))
+                        .bg(pal.surface)
+                        .border_1()
+                        .border_color(if is_primary { pal.ai_border } else { pal.border })
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(10.0))
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap(px(2.0))
+                                .child(
+                                    div()
+                                        .text_size(px(13.0))
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(pal.text)
+                                        .child(p.label),
+                                )
+                                .when_some(p.resolved_path, |el, path| {
+                                    el.child(
+                                        div()
+                                            .text_size(px(11.0))
+                                            .text_color(pal.faint)
+                                            .child(path.display().to_string()),
+                                    )
+                                }),
+                        )
+                        .child(right_controls),
+                );
+            }
+        }
+
+        // Progressive-disclosure "+ Thêm kết nối" drawer for unconfigured providers
+        let mut add_drawer = div().flex().flex_col().gap(px(8.0));
+        if add_open {
+            let candidates: Vec<zalo_app::ai::ProviderKind> = if inactive_probes.is_empty() {
+                vec![
+                    zalo_app::ai::ProviderKind::OpenAiApi,
+                    zalo_app::ai::ProviderKind::GeminiApi,
+                    zalo_app::ai::ProviderKind::AnthropicApi,
+                    zalo_app::ai::ProviderKind::CodexCli,
+                ]
+            } else {
+                inactive_probes.iter().map(|p| p.kind).collect()
+            };
+
+            let mut pills = div().flex().flex_wrap().gap(px(6.0));
+            for (ci, kind) in candidates.into_iter().enumerate() {
+                let selected = adding_kind == Some(kind);
+                let v_pick = cx.entity().clone();
+                pills = pills.child(
+                    div()
+                        .id(SharedString::from(format!("set-ai-add-opt-{ci}")))
+                        .px(px(10.0))
+                        .py(px(5.0))
+                        .rounded(px(8.0))
+                        .bg(if selected { pal.ai_accent } else { pal.surface2 })
+                        .border_1()
+                        .border_color(if selected { pal.ai_accent } else { pal.border })
+                        .text_size(px(12.0))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(if selected { pal.ai_ink } else { pal.text })
+                        .cursor_pointer()
+                        .child(format!("+ {}", kind.display_name()))
+                        .on_click(move |_, _, cx| {
+                            v_pick.update(cx, |this, cx| {
+                                this.ai_adding_kind = Some(kind);
+                                cx.notify();
+                            });
+                        }),
+                );
+            }
+
+            let mut panel = div()
+                .p(px(12.0))
+                .rounded(px(10.0))
+                .bg(pal.surface2)
+                .border_1()
+                .border_color(pal.ai_border)
+                .flex()
+                .flex_col()
+                .gap(px(8.0))
+                .child(
+                    div()
+                        .text_size(px(12.0))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(pal.ai_fg)
+                        .child(t(lang, "Chọn kết nối AI muốn thêm:", "Choose an AI connection to add:")),
+                )
+                .child(pills);
+
+            if let Some(kind) = adding_kind {
+                if kind.is_cli() {
+                    let install_hint = match kind {
+                        zalo_app::ai::ProviderKind::CodexCli => {
+                            "Cài đặt Codex CLI: chạy `npm i -g @openai/codex`, đăng nhập ChatGPT rồi bấm \"Kiểm tra kết nối\"."
+                        }
+                        zalo_app::ai::ProviderKind::ClaudeCli => {
+                            "Cài đặt Claude Code CLI: chạy `npm i -g @anthropic-ai/claude-code`, đăng nhập rồi bấm \"Kiểm tra kết nối\"."
+                        }
+                        _ => "Cài đặt CLI trên máy rồi bấm \"Kiểm tra kết nối\".",
+                    };
+                    panel = panel.child(
+                        div()
+                            .text_size(px(12.0))
+                            .text_color(pal.text2)
+                            .child(install_hint),
+                    );
+                } else {
+                    let key_input = match kind {
+                        zalo_app::ai::ProviderKind::OpenAiApi => self.ai_key_openai.clone(),
+                        zalo_app::ai::ProviderKind::AnthropicApi => self.ai_key_anthropic.clone(),
+                        _ => self.ai_key_gemini.clone(),
+                    };
+                    let st_save = self.store.clone();
+                    let v_done = cx.entity().clone();
+                    let key_in_save = key_input.clone();
+                    panel = panel.child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(6.0))
+                            .child(div().flex_1().child(Input::new(&key_input).appearance(true)))
+                            .child(
+                                div()
+                                    .id("set-ai-add-save-btn")
+                                    .px(px(12.0))
+                                    .py(px(6.0))
+                                    .rounded(px(8.0))
+                                    .bg(pal.ai_accent)
+                                    .text_color(pal.ai_ink)
+                                    .text_size(px(12.0))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .cursor_pointer()
+                                    .child(t(lang, "Lưu kết nối", "Save"))
+                                    .on_click(move |_, win, cx| {
+                                        let val = key_in_save.read(cx).value().to_string();
+                                        if !val.trim().is_empty() {
+                                            key_in_save.update(cx, |st, cx| {
+                                                st.set_value("", win, cx);
+                                            });
+                                            v_done.update(cx, |this, cx| {
+                                                this.ai_adding_kind = None;
+                                                this.ai_add_picker_open = false;
+                                                cx.notify();
+                                            });
+                                            crate::app::ai_actions::save_api_key_now(
+                                                st_save.clone(),
+                                                kind,
+                                                val,
+                                                cx,
+                                            );
+                                        }
+                                    }),
+                            ),
+                    );
+                }
+            }
+            add_drawer = add_drawer.child(panel);
+        }
+
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(14.0))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(8.0))
+                    .child(
+                        div()
+                            .text_size(px(15.0))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(pal.text)
+                            .child(t(lang, "✦ Kết nối AI đang hoạt động", "✦ Active AI Connections")),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(6.0))
+                            .child(
+                                div()
+                                    .id("set-ai-add-btn")
+                                    .px(px(10.0))
+                                    .py(px(6.0))
+                                    .rounded(px(8.0))
+                                    .bg(pal.surface2)
+                                    .border_1()
+                                    .border_color(if add_open { pal.ai_accent } else { pal.border })
+                                    .text_color(if add_open { pal.ai_fg } else { pal.text })
+                                    .text_size(px(12.0))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .cursor_pointer()
+                                    .child(if add_open {
+                                        t(lang, "Đóng", "Close")
+                                    } else {
+                                        t(lang, "+ Thêm mới", "+ Add New")
+                                    })
+                                    .on_click(move |_, _, cx| {
+                                        view_add.update(cx, |this, cx| {
+                                            this.ai_add_picker_open = !this.ai_add_picker_open;
+                                            if !this.ai_add_picker_open {
+                                                this.ai_adding_kind = None;
+                                            }
+                                            cx.notify();
+                                        });
+                                    }),
+                            )
+                            .child(
+                                div()
+                                    .id("set-ai-probe-btn")
+                                    .px(px(12.0))
+                                    .py(px(6.0))
+                                    .rounded(px(8.0))
+                                    .bg(pal.ai_accent)
+                                    .text_color(pal.ai_ink)
+                                    .text_size(px(12.0))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .cursor_pointer()
+                                    .child(if probing {
+                                        t(lang, "Đang kiểm tra…", "Checking…")
+                                    } else {
+                                        t(lang, "Kiểm tra kết nối", "Check Connections")
+                                    })
+                                    .on_click(move |_, _, cx| {
+                                        if !probing {
+                                            crate::app::ai_actions::probe_providers_now(
+                                                st_probe.clone(),
+                                                cx,
+                                            );
+                                        }
+                                    }),
+                            ),
+                    ),
+            )
+            .child(
+                div()
+                    .text_size(px(12.0))
+                    .text_color(pal.muted)
+                    .child(t(
+                        lang,
+                        "Chỉ hiển thị các kết nối AI đang sẵn sàng trên máy. Bấm \"+ Thêm mới\" để gắn thêm API key dự phòng hoặc CLI khác.",
+                        "Shows only ready AI connections on this machine. Click \"+ Add New\" to add fallback API keys or CLIs.",
+                    )),
+            )
+            .child(add_drawer)
+            .child(list)
+            .into_any_element()
+    }
+
     fn render_system_tab(
         &self,
         lang: Lang,
@@ -4054,65 +4476,56 @@ impl Render for SettingsModalView {
         } else {
             pal.surface2
         };
+        let _ = tabs_track_bg;
+        // Cột điều hướng trái chuẩn macOS System Settings (sidebar trung tính + icon + nhãn).
         let mut tab_bar = div()
-            .mx(px(16.0))
-            .mt(px(10.0))
-            .mb(px(6.0))
-            .p(px(3.0))
-            .rounded(px(11.0))
-            .bg(tabs_track_bg)
-            .border_1()
-            .border_color(pal.border)
+            .w(px(164.0))
+            .h_full()
             .flex_shrink_0()
+            .bg(pal.rail)
+            .border_r_1()
+            .border_color(pal.border)
+            .p(px(10.0))
             .flex()
-            .items_center()
+            .flex_col()
             .gap(px(3.0));
 
         for tab_item in SettingsTab::all() {
             let is_active = self.tab == tab_item;
+            let is_ai = tab_item == SettingsTab::Ai;
             let on_tab = cx.listener(move |this, _, _, cx| {
                 this.select_tab(tab_item, cx);
+                if tab_item == SettingsTab::Ai && this.store.read(cx).ai.probes.is_empty() {
+                    crate::app::ai_actions::probe_providers_now(this.store.clone(), cx);
+                }
             });
-            let (pill_bg, pill_border, pill_fg) = if is_active {
-                (
-                    if pal.is_dark {
-                        pal.surface3
-                    } else {
-                        pal.surface
-                    },
-                    if pal.is_dark {
-                        hexa(0x7cb9ff, 0.24)
-                    } else {
-                        pal.border_strong
-                    },
-                    if pal.is_dark {
-                        hex(0xffffff)
-                    } else {
-                        pal.text
-                    },
-                )
+            let (pill_bg, pill_border, pill_fg, icon_fg) = if is_active {
+                if is_ai {
+                    (pal.ai_soft, pal.ai_border, pal.ai_fg, pal.ai_fg)
+                } else {
+                    (pal.rail_active, pal.mine_border, pal.accent_fg, pal.accent_fg)
+                }
             } else {
                 (
                     gpui::transparent_black(),
                     gpui::transparent_black(),
-                    pal.muted,
+                    pal.text2,
+                    if is_ai { pal.ai_fg } else { pal.rail_fg },
                 )
             };
             let mut tab_el = div()
                 .id(tab_item.id())
-                .flex_1()
-                .min_w_0()
-                .py(px(6.5))
-                .px(px(4.0))
-                .rounded(px(8.5))
+                .w_full()
+                .py(px(7.5))
+                .px(px(10.0))
+                .rounded(px(8.0))
                 .bg(pill_bg)
                 .border_1()
                 .border_color(pill_border)
                 .flex()
                 .items_center()
-                .justify_center()
-                .gap(px(5.0))
-                .text_size(px(12.0))
+                .gap(px(8.0))
+                .text_size(px(12.5))
                 .font_weight(if is_active {
                     FontWeight::SEMIBOLD
                 } else {
@@ -4120,17 +4533,17 @@ impl Render for SettingsModalView {
                 })
                 .text_color(pill_fg)
                 .whitespace_nowrap()
-                .truncate()
                 .cursor_pointer()
                 .hover(move |s| {
                     if is_active {
                         s
                     } else {
-                        s.text_color(pal.text)
+                        s.bg(pal.rail_hover).text_color(pal.text)
                     }
                 })
                 .on_click(on_tab)
-                .child(tab_item.label(lang));
+                .child(icon(tab_item.icon_kind(), 15.0, icon_fg))
+                .child(div().flex_1().truncate().child(tab_item.label(lang)));
             if tab_item == SettingsTab::System && has_update_notice {
                 tab_el = tab_el.child(
                     div()
@@ -4150,9 +4563,16 @@ impl Render for SettingsModalView {
             }
             SettingsTab::Sound => self.render_sound_tab(lang, &cfg, pal, cx),
             SettingsTab::QuickReply => self.render_quick_reply_tab(lang, &cfg, pal, cx),
+            SettingsTab::Ai => self.render_ai_tab(lang, pal, cx),
             SettingsTab::System => self.render_system_tab(lang, &cfg, &update_state, pal, cx),
         };
 
+        let vp_w = f32::from(window.viewport_size().width);
+        let modal_w = if vp_w > 100.0 {
+            (vp_w - 48.0).clamp(640.0, 820.0)
+        } else {
+            780.0
+        };
         let vp_h = f32::from(window.viewport_size().height);
         let modal_h = (vp_h - 68.0).clamp(560.0, 760.0);
 
@@ -4161,11 +4581,11 @@ impl Render for SettingsModalView {
         }
 
         let card = div()
-            .w(px(580.0))
+            .w(px(modal_w))
             .h(px(modal_h))
             .max_h(px(780.0))
-            .rounded(px(16.0))
-            .bg(pal.glass)
+            .rounded(px(14.0))
+            .bg(pal.bg2)
             .border_1()
             .border_color(pal.border_strong)
             .shadow_lg()
@@ -4173,17 +4593,26 @@ impl Render for SettingsModalView {
             .flex()
             .flex_col()
             .child(header)
-            .child(tab_bar)
             .child(
                 div()
-                    .id("settings-body-scroll")
+                    .w_full()
+                    .min_w_0()
                     .flex_1()
                     .min_h_0()
-                    .overflow_y_scroll()
-                    .px(px(16.0))
-                    .pt(px(8.0))
-                    .pb(px(14.0))
-                    .child(body),
+                    .flex()
+                    .flex_row()
+                    .child(tab_bar)
+                    .child(
+                        div()
+                            .id("settings-body-scroll")
+                            .flex_1()
+                            .min_w_0()
+                            .min_h_0()
+                            .overflow_y_scroll()
+                            .px(px(18.0))
+                            .py(px(14.0))
+                            .child(div().w_full().min_w_0().child(body)),
+                    ),
             );
 
         modal_backdrop(
