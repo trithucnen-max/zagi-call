@@ -512,6 +512,7 @@ struct CaptureDsp {
     noise_rms: f32,
     echo_gain: f32,
     gate_gain: f32,
+    agc_gain: f32,
 }
 
 #[allow(dead_code)]
@@ -521,9 +522,10 @@ impl CaptureDsp {
             hpf_prev_in: 0.0,
             hpf_prev_out: 0.0,
             nlms_weights: [0.0; 128],
-            noise_rms: 0.004,
+            noise_rms: 0.002,
             echo_gain: 1.0,
             gate_gain: 1.0,
+            agc_gain: 1.0,
         }
     }
 
@@ -624,15 +626,22 @@ impl CaptureDsp {
                 }
             }
         }
+        let prev_echo_gain = self.echo_gain;
         let echo_alpha = if target_echo_gain < self.echo_gain { 0.55 } else { 0.12 };
         self.echo_gain += echo_alpha * (target_echo_gain - self.echo_gain);
 
-        // 3. Lọc ồn đa mức độ + hoà trộn wet/dry theo kiểu HarmoChrono (Off / Light / Balanced / Strong).
+        let inv_n = 1.0 / (n.max(1) as f32);
+
+        // 3. Lọc ồn đa mức độ + Soft AGC (chỉ khuếch đại tiếng nói, không khuếch đại tiếng ồn nền)
+        //    + làm mượt từng mẫu (per-sample ramp) để triệt tiêu tiếng "tách" ở biên khung 20 ms.
         if level == NoiseFilterLevel::Off {
             self.gate_gain = 1.0;
+            self.agc_gain = 1.0;
             for i in 0..n {
-                let scaled = (x[i] * self.echo_gain * 32767.0).clamp(-32768.0, 32767.0);
-                pcm[i] = scaled as i16;
+                let t = (i as f32) * inv_n;
+                let eg = prev_echo_gain + (self.echo_gain - prev_echo_gain) * t;
+                let y = Self::soft_limit(x[i] * eg);
+                pcm[i] = (y * 32767.0).clamp(-32768.0, 32767.0) as i16;
             }
             return;
         }
@@ -640,31 +649,58 @@ impl CaptureDsp {
         let (thresh_mult, gate_floor, wet) = match level {
             NoiseFilterLevel::Off => (1.0, 1.0, 0.0),
             NoiseFilterLevel::Light => (1.6, 0.45, 0.45),
-            NoiseFilterLevel::Balanced => (2.1, 0.22, 0.78),
-            NoiseFilterLevel::Strong => (2.7, 0.08, 0.96),
+            NoiseFilterLevel::Balanced => (2.0, 0.24, 0.76),
+            NoiseFilterLevel::Strong => (2.6, 0.08, 0.96),
         };
 
         let post_rms = Self::rms(&x[..n]) * self.echo_gain;
         if post_rms < self.noise_rms * 1.6 {
-            self.noise_rms = 0.92 * self.noise_rms + 0.08 * post_rms.max(0.0015);
+            self.noise_rms = 0.92 * self.noise_rms + 0.08 * post_rms.max(0.0008);
         } else {
-            self.noise_rms = 0.997 * self.noise_rms + 0.003 * post_rms.min(0.025);
+            self.noise_rms = 0.997 * self.noise_rms + 0.003 * post_rms.min(0.02);
         }
-        let gate_thresh = (self.noise_rms * thresh_mult).max(0.0045);
-        let target_gate_gain = if post_rms < gate_thresh {
-            gate_floor
-        } else {
-            1.0
-        };
+        // Hạ ngưỡng tối thiểu xuống 0.0018 (~-55 dBFS) để không cắt mất micro Windows âm lượng nhỏ.
+        let gate_thresh = (self.noise_rms * thresh_mult).max(0.0018);
+        let is_speech = post_rms >= gate_thresh;
+        let target_gate_gain = if is_speech { 1.0 } else { gate_floor };
+        let prev_gate_gain = self.gate_gain;
         let gate_alpha = if target_gate_gain > self.gate_gain { 0.65 } else { 0.15 };
         self.gate_gain += gate_alpha * (target_gate_gain - self.gate_gain);
 
+        // Soft AGC cho micro Windows âm lượng nhỏ: CHỈ bật khi phát hiện giọng nói thực sự (`is_speech`).
+        let prev_agc_gain = self.agc_gain;
+        let target_agc = if is_speech && self.echo_gain > 0.5 && post_rms > 0.0025 {
+            (0.09 / post_rms).clamp(1.0, 4.0)
+        } else if post_rms > 0.28 {
+            (0.22 / post_rms).clamp(0.4, 1.0)
+        } else {
+            1.0
+        };
+        let agc_alpha = if target_agc < self.agc_gain { 0.35 } else { 0.05 };
+        self.agc_gain += agc_alpha * (target_agc - self.agc_gain);
+
         for i in 0..n {
-            let dry = x[i] * self.echo_gain;
-            let denoised = dry * self.gate_gain;
-            let blended = dry * (1.0 - wet) + denoised * wet;
-            let scaled = (blended * 32767.0).clamp(-32768.0, 32767.0);
-            pcm[i] = scaled as i16;
+            let t = (i as f32) * inv_n;
+            let eg = prev_echo_gain + (self.echo_gain - prev_echo_gain) * t;
+            let gg = prev_gate_gain + (self.gate_gain - prev_gate_gain) * t;
+            let ag = prev_agc_gain + (self.agc_gain - prev_agc_gain) * t;
+            let dry = x[i] * eg * ag;
+            let denoised = dry * gg;
+            let blended = Self::soft_limit(dry * (1.0 - wet) + denoised * wet);
+            pcm[i] = (blended * 32767.0).clamp(-32768.0, 32767.0) as i16;
+        }
+    }
+
+    #[inline]
+    fn soft_limit(v: f32) -> f32 {
+        const KNEE: f32 = 0.85;
+        let a = v.abs();
+        if a <= KNEE {
+            v
+        } else {
+            let excess = (a - KNEE) / (1.0 - KNEE);
+            let out = KNEE + (1.0 - KNEE) * (excess / (1.0 + excess));
+            out.copysign(v)
         }
     }
 
@@ -697,18 +733,38 @@ struct StreamingDownsampler {
     phase: f64,
     prev_sample: f32,
     has_prev: bool,
+    /// 2-stage cascaded one-pole anti-aliasing low-pass filter state (prevents HF aliasing crackle on 48k -> 16k).
+    lpf_alpha: f32,
+    lpf_z1: f32,
+    lpf_z2: f32,
+    filtered_buf: Vec<f32>,
     pending: Vec<i16>,
 }
 
 #[allow(dead_code)]
 impl StreamingDownsampler {
     fn new(src_rate: u32, dst_rate: u32) -> Self {
+        let sr = src_rate.max(8_000) as f64;
+        let dr = dst_rate.max(8_000) as f64;
+        // Cutoff ~0.42 * dst_rate (≈6.7 kHz for 16 kHz output) when downsampling.
+        let lpf_alpha = if sr > dr * 1.1 {
+            let fc = dr * 0.42;
+            let rc = 1.0 / (2.0 * std::f64::consts::PI * fc);
+            let dt = 1.0 / sr;
+            (dt / (rc + dt)).clamp(0.05, 1.0) as f32
+        } else {
+            1.0
+        };
         Self {
-            src_rate: src_rate.max(8_000) as f64,
-            dst_rate: dst_rate.max(8_000) as f64,
+            src_rate: sr,
+            dst_rate: dr,
             phase: 0.0,
             prev_sample: 0.0,
             has_prev: false,
+            lpf_alpha,
+            lpf_z1: 0.0,
+            lpf_z2: 0.0,
+            filtered_buf: Vec::with_capacity(2048),
             pending: Vec::with_capacity(FRAME_SAMPLES * 2),
         }
     }
@@ -717,8 +773,21 @@ impl StreamingDownsampler {
         if samples.is_empty() {
             return;
         }
+        let src_slice: &[f32] = if self.lpf_alpha < 0.999 {
+            self.filtered_buf.clear();
+            self.filtered_buf.reserve(samples.len());
+            let a = self.lpf_alpha;
+            for &s in samples {
+                self.lpf_z1 += a * (s - self.lpf_z1);
+                self.lpf_z2 += a * (self.lpf_z1 - self.lpf_z2);
+                self.filtered_buf.push(self.lpf_z2);
+            }
+            &self.filtered_buf
+        } else {
+            samples
+        };
         let step = self.src_rate / self.dst_rate;
-        let len = samples.len();
+        let len = src_slice.len();
         let mut pos = self.phase;
         while pos < len as f64 {
             let idx_f = pos.floor();
@@ -727,13 +796,13 @@ impl StreamingDownsampler {
                 if self.has_prev {
                     self.prev_sample
                 } else {
-                    samples[0]
+                    src_slice[0]
                 }
             } else {
-                samples[idx_f as usize]
+                src_slice[idx_f as usize]
             };
             let next_i = (idx_f as isize + 1).clamp(0, (len - 1) as isize) as usize;
-            let s1 = samples[next_i];
+            let s1 = src_slice[next_i];
             let val = (s0 + (s1 - s0) * frac).clamp(-1.0, 1.0);
             self.pending.push((val * 32767.0).round() as i16);
             if self.pending.len() >= FRAME_SAMPLES {
@@ -743,7 +812,7 @@ impl StreamingDownsampler {
             pos += step;
         }
         self.phase = pos - len as f64;
-        self.prev_sample = *samples.last().unwrap_or(&0.0);
+        self.prev_sample = *src_slice.last().unwrap_or(&0.0);
         self.has_prev = true;
     }
 }
@@ -812,13 +881,47 @@ where
     f32: cpal::FromSample<T>,
 {
     let mut ds = StreamingDownsampler::new(src_rate, SAMPLE_RATE);
+    let mut ch_energy = vec![0.0f32; channels.max(1)];
+    let mut active_ch: usize = 0;
     device.build_input_stream(
         stream_cfg,
         move |data: &[T], _: &cpal::InputCallbackInfo| {
             let mut mono = Vec::with_capacity(data.len() / channels + 1);
-            for frame in data.chunks(channels) {
-                let sum: f32 = frame.iter().map(|&s| <f32 as cpal::FromSample<T>>::from_sample_(s)).sum();
-                mono.push(sum / frame.len().max(1) as f32);
+            if channels <= 1 {
+                for &s in data {
+                    mono.push(<f32 as cpal::FromSample<T>>::from_sample_(s));
+                }
+            } else {
+                // Track per-channel energy so Windows USB audio interfaces (mono mic on ch0,
+                // silence on ch1) or phase-inverted dual-mic arrays never cancel out or halve volume.
+                let mut block_e = vec![0.0f32; channels];
+                for frame in data.chunks(channels) {
+                    for (ci, &s) in frame.iter().enumerate() {
+                        let v = <f32 as cpal::FromSample<T>>::from_sample_(s);
+                        block_e[ci] += v * v;
+                    }
+                }
+                let mut best_c = active_ch.min(channels - 1);
+                let mut best_e = 0.0f32;
+                for ci in 0..channels {
+                    ch_energy[ci] = ch_energy[ci] * 0.85 + block_e[ci] * 0.15;
+                    if ch_energy[ci] > best_e {
+                        best_e = ch_energy[ci];
+                        best_c = ci;
+                    }
+                }
+                // Switch active channel only when clearly stronger (>1.5x) to avoid chatter.
+                if best_e > ch_energy[active_ch.min(channels - 1)] * 1.5 {
+                    active_ch = best_c;
+                }
+                let pick = active_ch.min(channels - 1);
+                for frame in data.chunks(channels) {
+                    let v = frame
+                        .get(pick)
+                        .map(|&s| <f32 as cpal::FromSample<T>>::from_sample_(s))
+                        .unwrap_or(0.0);
+                    mono.push(v);
+                }
             }
             ds.push_mono_f32(&mono, |f| {
                 let _ = tx.try_send(f);
@@ -927,6 +1030,8 @@ impl CpalCapture {
             eprintln!("[audio] cpal input stream.play() failed: {e}");
             return None;
         }
+        let dname = dev_name(device, "default");
+        eprintln!("[audio] cpal input opened: {dname} (fmt={fmt:?}, rate={src_rate}, ch={channels})");
         Some(Self {
             _stream: stream,
             rx,
@@ -971,6 +1076,23 @@ impl CpalCapture {
         if !trimmed.is_empty() && !trimmed.eq_ignore_ascii_case("default") {
             if let Some(def_dev) = cpal::default_host().default_input_device() {
                 if let Some(cap) = Self::open_device(&def_dev) {
+                    return Some(cap);
+                }
+            }
+        }
+        // Fallback cuối (đặc biệt hữu ích trên Windows WASAPI khi default device bị chặn/lỗi định dạng):
+        // duyệt toàn bộ micro vật lý (bỏ qua loopback/virtual) và mở thiết bị đầu tiên khả dụng.
+        if let Ok(devs) = cpal::default_host().input_devices() {
+            for d in devs {
+                let dn = dev_name(&d, "").to_ascii_lowercase();
+                if dn.contains("stereo mix")
+                    || dn.contains("loopback")
+                    || dn.contains("blackhole")
+                    || dn.contains(".monitor")
+                {
+                    continue;
+                }
+                if let Some(cap) = Self::open_device(&d) {
                     return Some(cap);
                 }
             }
@@ -1266,12 +1388,14 @@ impl AudioEngine {
                                 break;
                             }
                             let pkt_res = if muted_cap.load(Ordering::Relaxed) {
+                                crate::recorder::push_near_pcm(&silence);
                                 enc.encode(&silence)
                             } else {
                                 let pcm: Vec<i16> = raw
                                     .chunks_exact(2)
                                     .map(|c| i16::from_le_bytes([c[0], c[1]]))
                                     .collect();
+                                crate::recorder::push_near_pcm(&pcm);
                                 enc.encode(&pcm)
                             };
                             if let Ok(pkt) = pkt_res {
@@ -1480,6 +1604,7 @@ impl AudioEngine {
                         } else {
                             #[cfg(target_os = "linux")]
                             if let Some(stdin) = stdin_opt.as_mut() {
+                                crate::recorder::push_far_pcm(&frame);
                                 let mut bytes = Vec::with_capacity(frame.len() * 2);
                                 for s in frame {
                                     bytes.extend_from_slice(&s.to_le_bytes());
@@ -2017,12 +2142,14 @@ impl GroupAudioEngine {
                             let is_muted = muted_cap.load(Ordering::Relaxed);
                             let pkt_res = if is_muted {
                                 local_hold = 0;
+                                crate::recorder::push_near_pcm(&silence);
                                 enc.encode(&silence)
                             } else {
                                 let pcm: Vec<i16> = raw
                                     .chunks_exact(2)
                                     .map(|c| i16::from_le_bytes([c[0], c[1]]))
                                     .collect();
+                                crate::recorder::push_near_pcm(&pcm);
                                 if frame_rms(&pcm) >= SPEAKING_RMS_THRESHOLD {
                                     local_hold = SPEAKING_HOLD_TICKS;
                                 } else {
@@ -2215,6 +2342,7 @@ impl GroupAudioEngine {
                         {
                             let mut bytes = [0u8; FRAME_SAMPLES * 2];
                             if let Some(mixed) = mixed_opt {
+                                crate::recorder::push_far_pcm(&mixed);
                                 for (i, &s) in mixed.iter().enumerate() {
                                     let le = s.to_le_bytes();
                                     bytes[i * 2] = le[0];

@@ -242,10 +242,14 @@ fn run_wav_writer(mut file: File, rx: mpsc::Receiver<RecMsg>) -> std::io::Result
     // Sliding 200 ms (10 x 20 ms frames) window of far-end RMS to cover speaker->room->mic echo tail.
     let mut far_rms_hist: VecDeque<f32> = VecDeque::from(vec![0.0; 10]);
     let mut near_gain: f32 = 1.0;
+    let mut last_far: f32 = 0.0;
+    let mut underrun_fade_in: u8 = 0;
     let mut data_bytes: u32 = 0;
 
-    // Max far-end queue before trimming stale burst samples (60 ms @ 16 kHz = 960 samples).
-    const MAX_FAR_LAG_SAMPLES: usize = 960;
+    // Smoothly splice overflow instead of hard-chopping mid-waveform (prevents click/crackle).
+    const MAX_FAR_LAG_SAMPLES: usize = 1_280; // 80 ms high-water mark
+    const TARGET_FAR_LAG_SAMPLES: usize = 480; // 30 ms target after smooth crossfade
+    const XFADE_LEN: usize = 32; // 2 ms linear crossfade splice
 
     while let Ok(msg) = rx.recv() {
         match msg {
@@ -255,8 +259,25 @@ fn run_wav_writer(mut file: File, rx: mpsc::Receiver<RecMsg>) -> std::io::Result
                 far_rms_hist.push_back(rms);
                 far_q.extend(pcm);
                 if far_q.len() > MAX_FAR_LAG_SAMPLES {
-                    let drop_n = far_q.len() - MAX_FAR_LAG_SAMPLES;
-                    far_q.drain(..drop_n);
+                    let drop_n = far_q.len() - TARGET_FAR_LAG_SAMPLES;
+                    if drop_n >= XFADE_LEN && far_q.len() > drop_n + XFADE_LEN {
+                        // Crossfade current head into new spliced head so waveform stays continuous.
+                        let mut head = [0i16; XFADE_LEN];
+                        for slot in &mut head {
+                            *slot = far_q.pop_front().unwrap_or(0);
+                        }
+                        let skip = drop_n - XFADE_LEN;
+                        far_q.drain(..skip);
+                        for (i, &old_s) in head.iter().enumerate() {
+                            if let Some(new_s) = far_q.get_mut(i) {
+                                let t = (i as f32) / (XFADE_LEN as f32);
+                                let blended = (old_s as f32) * (1.0 - t) + (*new_s as f32) * t;
+                                *new_s = blended.clamp(-32_768.0, 32_767.0) as i16;
+                            }
+                        }
+                    } else {
+                        far_q.drain(..drop_n);
+                    }
                 }
             }
             RecMsg::Near(near_pcm) => {
@@ -278,7 +299,23 @@ fn run_wav_writer(mut file: File, rx: mpsc::Receiver<RecMsg>) -> std::io::Result
                     // Fast attack (~1 ms) to clamp echo immediately, smooth release (~30 ms) to avoid pumping.
                     let alpha = if target_gain < near_gain { 0.08 } else { 0.002 };
                     near_gain += (target_gain - near_gain) * alpha;
-                    let f_sample = far_q.pop_front().unwrap_or(0) as f32;
+                    let f_sample = if let Some(s) = far_q.pop_front() {
+                        let raw_f = s as f32;
+                        let out_f = if underrun_fade_in > 0 {
+                            let t = (16 - underrun_fade_in) as f32 / 16.0;
+                            underrun_fade_in -= 1;
+                            last_far * (1.0 - t) + raw_f * t
+                        } else {
+                            raw_f
+                        };
+                        last_far = out_f;
+                        out_f
+                    } else {
+                        // Smooth exponential decay on underrun instead of abrupt jump to 0 (no crackle).
+                        last_far *= 0.90;
+                        underrun_fade_in = 16;
+                        last_far
+                    };
                     let mixed = (n_sample as f32) * near_gain + f_sample;
                     writer.write_all(&soft_limit_i16(mixed).to_le_bytes())?;
                     data_bytes = data_bytes.saturating_add(2);

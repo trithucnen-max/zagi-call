@@ -61,7 +61,7 @@ async fn mcp_initialize_discover_and_tools_list() {
 
     let tools = handle_request(&ctx, json!(3), "tools/list", &json!({})).await;
     let list = tools.result.unwrap()["tools"].as_array().unwrap().clone();
-    assert_eq!(list.len(), 20);
+    assert_eq!(list.len(), 21);
 
     let _ = std::fs::remove_dir_all(&dir);
 }

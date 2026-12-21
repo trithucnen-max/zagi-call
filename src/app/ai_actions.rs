@@ -327,8 +327,16 @@ pub fn summarize_thread_now(
             s.ai.busy_thread = None;
             match res {
                 Ok(digest) => {
+                    let auto_items = if api::ai_auto_sync_tasks() && !digest.data.commitments.is_empty() {
+                        Some((thread_id.clone(), digest.data.commitments.clone()))
+                    } else {
+                        None
+                    };
                     s.ai.thread_digests.insert(thread_id, digest);
                     s.ai.last_error = None;
+                    if let Some((tid_sync, items)) = auto_items {
+                        sync_commitments_to_zalo_tasks_now(store.clone(), tid_sync, items, cx);
+                    }
                 }
                 Err(err) => {
                     s.ai.last_error = Some(err.clone());
@@ -483,17 +491,19 @@ pub fn ask_thread_now(
     .detach();
 }
 
-/// Promotes a user-confirmed commitment item into `local_todos`.
+/// Promotes a single commitment item into Zalo To-Do (falling back to Zalo Chat Reminder + `local_todos`).
 pub fn promote_commitment_now(
     store: Entity<AppStore>,
     thread_id: String,
-    content: String,
+    who: String,
+    what: String,
+    due: Option<String>,
     cx: &mut App,
 ) {
     let gen = store.read(cx).session_gen;
     cx.spawn(async move |cx: &mut AsyncApp| {
         let res = spawn_bg(async move {
-            api::ai_promote_commitment_to_todo(&thread_id, &content, 0)
+            api::ai_sync_commitment_to_zalo_task(thread_id, who, what, due).await
         })
         .await
         .unwrap_or_else(|e| Err(e.to_string()));
@@ -503,9 +513,83 @@ pub fn promote_commitment_now(
                 return;
             }
             match res {
-                Ok(_) => s.show_toast("Đã thêm cam kết vào danh sách việc cần làm", false, cx),
+                Ok(val) => {
+                    let mode = val["mode"].as_str().unwrap_or("");
+                    let msg = match mode {
+                        "zalo_todo" => "✓ Đã giao việc lên Zalo Task",
+                        "zalo_reminder_and_local" => "✓ Đã tạo Nhắc hẹn trên Zalo & lưu vào Tab Công việc",
+                        "duplicate_skipped" => "Công việc này đã tồn tại trong danh sách",
+                        _ => "✓ Đã lưu vào Tab Công việc (⌘4)",
+                    };
+                    s.show_toast(msg, false, cx);
+                }
                 Err(err) => s.show_toast(&err, true, cx),
             }
+            cx.notify();
+        });
+    })
+    .detach();
+}
+
+/// Đồng bộ hàng loạt toàn bộ cam kết AI bóc tách từ luồng chat vào Zalo Task / Nhắc hẹn + Tab Công việc.
+pub fn sync_commitments_to_zalo_tasks_now(
+    store: Entity<AppStore>,
+    thread_id: String,
+    items: Vec<zalo_app::ai::CommitmentItem>,
+    cx: &mut App,
+) {
+    if items.is_empty() {
+        return;
+    }
+    let gen = store.read(cx).session_gen;
+    cx.spawn(async move |cx: &mut AsyncApp| {
+        let summary = spawn_bg(async move {
+            let mut synced_zalo = 0usize;
+            let mut synced_rem = 0usize;
+            let mut synced_local = 0usize;
+            let mut skipped = 0usize;
+            for item in items {
+                if let Ok(val) = api::ai_sync_commitment_to_zalo_task(
+                    thread_id.clone(),
+                    item.who,
+                    item.what,
+                    item.due,
+                )
+                .await
+                {
+                    match val["mode"].as_str().unwrap_or("") {
+                        "zalo_todo" => synced_zalo += 1,
+                        "zalo_reminder_and_local" => synced_rem += 1,
+                        "duplicate_skipped" => skipped += 1,
+                        _ => synced_local += 1,
+                    }
+                }
+            }
+            (synced_zalo, synced_rem, synced_local, skipped)
+        })
+        .await
+        .unwrap_or((0, 0, 0, 0));
+
+        let _ = store.update(cx, |s, cx| {
+            if s.session_gen != gen {
+                return;
+            }
+            let (z, r, l, dup) = summary;
+            let total = z + r + l;
+            let msg = if total > 0 {
+                if z > 0 {
+                    format!("✓ Đã tự động giao {total} việc lên Zalo Task")
+                } else if r > 0 {
+                    format!("✓ Đã tạo {r} Nhắc hẹn giao việc trên Zalo & lưu Tab Công việc")
+                } else {
+                    format!("✓ Đã lưu {total} việc vào Tab Công việc (⌘4)")
+                }
+            } else if dup > 0 {
+                "Tất cả việc cần làm từ hội thoại này đã được đồng bộ trước đó".to_string()
+            } else {
+                "Không có việc mới nào được đồng bộ".to_string()
+            };
+            s.show_toast(msg, false, cx);
             cx.notify();
         });
     })

@@ -596,6 +596,20 @@ pub fn tool_definitions() -> Vec<Value> {
                 "additionalProperties": false
             }
         }),
+        json!({
+            "name": "zagi_call_auto_sync_tasks",
+            "description": "Get or toggle automatic AI chat-to-Zalo-Task assignment (when enabled, summarizing a chat automatically syncs extracted commitments into Zalo To-Do / Chat Reminders and local todos).",
+            "annotations": { "readOnlyHint": false, "idempotentHint": true },
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "action": { "type": "string", "enum": ["get", "set"], "default": "get" },
+                    "enabled": { "type": "boolean", "description": "Required when action is set." },
+                    "uid": { "type": "string" }
+                },
+                "additionalProperties": false
+            }
+        }),
     ]
 }
 
@@ -996,6 +1010,23 @@ async fn call_tool(ctx: &McpContext, name: &str, args: &Value) -> Result<Value, 
                 return Err((-32000, "Refused: conversation is hidden or PIN-locked.".into()));
             }
             build_thread_details(&db, tid).map_err(|e| (-32000, e))
+        }
+        "zagi_call_auto_sync_tasks" => {
+            let (_, db) = ctx.open_db(uid_arg).map_err(|e| (-32000, e))?;
+            let action = args["action"].as_str().unwrap_or("get");
+            if action == "set" {
+                let enabled = args["enabled"]
+                    .as_bool()
+                    .ok_or_else(|| (-32602, "Missing required boolean parameter: enabled".to_string()))?;
+                db.set_setting("ai_auto_sync_tasks", if enabled { "1" } else { "0" });
+                Ok(json!({ "auto_sync_tasks_enabled": enabled }))
+            } else {
+                let enabled = db
+                    .setting("ai_auto_sync_tasks")
+                    .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+                    .unwrap_or(false);
+                Ok(json!({ "auto_sync_tasks_enabled": enabled }))
+            }
         }
         _ => Err((-32602, format!("Unknown tool: {name}"))),
     }

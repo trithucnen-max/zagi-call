@@ -80,6 +80,7 @@ Sao chép thư mục `skills/zagi-call/` vào thư mục skills của AI Agent (
 | Công cụ | Mục đích |
 |---|---|
 | `zagi_call_manage_todos` | Liệt kê, tạo mới, đánh dấu xong, xoá việc cần làm & xem nhắc hẹn trong chat (`local_todos`) |
+| `zagi_call_auto_sync_tasks` | Xem (`get`) hoặc bật/tắt (`set`) chế độ tự động gán việc AI bóc từ luồng chat lên Zalo Task / Nhắc hẹn |
 
 ---
 

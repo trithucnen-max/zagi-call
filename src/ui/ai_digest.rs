@@ -275,7 +275,116 @@ pub fn render_ai_digest_pane(
         return render_recordings_manager(store, header, all_recordings, pal, lang, cx);
     }
 
-    header = header.child(range_row).child(run_btn);
+    let auto_sync_tasks = api::ai_auto_sync_tasks();
+    let st_auto_task = store.clone();
+    let auto_task_bar = div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap(px(6.0))
+        .px(px(9.0))
+        .py(px(6.0))
+        .rounded(px(Radius::MD))
+        .bg(if auto_sync_tasks {
+            pal.ai_soft
+        } else {
+            pal.surface2
+        })
+        .border_1()
+        .border_color(if auto_sync_tasks {
+            pal.ai_border
+        } else {
+            pal.border
+        })
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .min_w_0()
+                .child(
+                    div()
+                        .text_size(px(TypeScale::CAPTION2))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(pal.text)
+                        .child(t(
+                            lang,
+                            "Tự động gán việc từ chat vào Task Zalo",
+                            "Auto-assign chat tasks to Zalo",
+                        )),
+                )
+                .child(
+                    div()
+                        .text_size(px(10.5))
+                        .text_color(pal.muted)
+                        .child(if auto_sync_tasks {
+                            t(
+                                lang,
+                                "Đang bật · Gán Zalo To-Do / Nhắc hẹn sau tóm tắt",
+                                "On · Syncs Zalo To-Do / Reminder on summarize",
+                            )
+                        } else {
+                            t(
+                                lang,
+                                "Đang tắt · Bấm để tự động giao việc",
+                                "Off · Click to auto-assign tasks",
+                            )
+                        }),
+                ),
+        )
+        .child(
+            div()
+                .id("ai-auto-sync-tasks-toggle")
+                .px(px(9.0))
+                .py(px(3.5))
+                .rounded_full()
+                .bg(if auto_sync_tasks { pal.ai_accent } else { pal.surface })
+                .border_1()
+                .border_color(if auto_sync_tasks {
+                    pal.ai_accent
+                } else {
+                    pal.border
+                })
+                .text_size(px(TypeScale::CAPTION2))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(if auto_sync_tasks {
+                    pal.ai_ink
+                } else {
+                    pal.text2
+                })
+                .cursor_pointer()
+                .child(if auto_sync_tasks {
+                    t(lang, "✓ Đang bật", "✓ On")
+                } else {
+                    t(lang, "Tắt", "Off")
+                })
+                .on_click(move |_, _, cx| {
+                    let next = !api::ai_auto_sync_tasks();
+                    api::ai_set_auto_sync_tasks(next);
+                    st_auto_task.update(cx, |s, cx| {
+                        let l = s.lang();
+                        s.show_toast(
+                            if next {
+                                t(
+                                    l,
+                                    "Đã bật tự động giao việc từ chat vào Task Zalo",
+                                    "Auto-sync chat tasks enabled",
+                                )
+                            } else {
+                                t(
+                                    l,
+                                    "Đã tắt tự động giao việc từ chat",
+                                    "Auto-sync chat tasks disabled",
+                                )
+                            },
+                            false,
+                            cx,
+                        );
+                        cx.notify();
+                    });
+                }),
+        );
+
+    header = header.child(range_row).child(run_btn).child(auto_task_bar);
 
     let mut body = div()
         .id("ai-digest-scroll")
@@ -500,12 +609,43 @@ pub fn render_ai_digest_pane(
                 card = card.child(oq_box);
             }
             if !res.data.commitments.is_empty() {
+                let st_all = store.clone();
+                let tid_all = tid.clone();
+                let all_items = res.data.commitments.clone();
                 card = card.child(
                     div()
-                        .text_size(px(TypeScale::CAPTION2))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(pal.muted)
-                        .child(t(lang, "Cam kết & Việc cần làm", "Commitments & Todos")),
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(6.0))
+                        .child(
+                            div()
+                                .text_size(px(TypeScale::CAPTION2))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(pal.muted)
+                                .child(t(lang, "Cam kết & Việc cần làm", "Commitments & Todos")),
+                        )
+                        .child(
+                            div()
+                                .id("ai-sync-all-tasks")
+                                .px(px(8.0))
+                                .py(px(3.0))
+                                .rounded(px(Radius::SM))
+                                .bg(pal.ai_accent)
+                                .text_size(px(10.5))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(pal.ai_ink)
+                                .cursor_pointer()
+                                .child(t(lang, "⚡ Giao tất cả lên Zalo", "⚡ Sync All to Zalo"))
+                                .on_click(move |_, _, cx| {
+                                    ai_actions::sync_commitments_to_zalo_tasks_now(
+                                        st_all.clone(),
+                                        tid_all.clone(),
+                                        all_items.clone(),
+                                        cx,
+                                    );
+                                }),
+                        ),
                 );
             }
             for (idx, c) in res.data.commitments.into_iter().enumerate() {
@@ -518,7 +658,9 @@ pub fn render_ai_digest_pane(
                     .map(|d| format!(" ({d})"))
                     .unwrap_or_default();
                 let content_str = format!("{}: {}{}", c.who, c.what, due_suffix);
-                let content_click = content_str.clone();
+                let who_c = c.who.clone();
+                let what_c = c.what.clone();
+                let due_c = c.due.clone();
                 card = card.child(
                     div()
                         .p(px(Space::SM))
@@ -550,12 +692,14 @@ pub fn render_ai_digest_pane(
                                         .font_weight(FontWeight::SEMIBOLD)
                                         .text_color(pal.accent_fg)
                                         .cursor_pointer()
-                                        .child(t(lang, "+ Thêm việc cần làm", "+ Add Todo"))
+                                        .child(t(lang, "→ Giao việc Zalo", "→ Assign Zalo Task"))
                                         .on_click(move |_, _, cx| {
                                             ai_actions::promote_commitment_now(
                                                 st_todo.clone(),
                                                 tid_t.clone(),
-                                                content_click.clone(),
+                                                who_c.clone(),
+                                                what_c.clone(),
+                                                due_c.clone(),
                                                 cx,
                                             );
                                         }),

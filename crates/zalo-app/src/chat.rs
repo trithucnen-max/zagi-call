@@ -2721,6 +2721,199 @@ impl AppCore {
         }
     }
 
+    /// Phân tích mốc thời gian tự nhiên tiếng Việt (vd: "hôm nay", "ngày mai", "17:00", "15h")
+    /// thành epoch milliseconds (hoặc `0` nếu không nhận diện được).
+    pub fn parse_vietnamese_due_ms(due_text: &str) -> i64 {
+        let low = due_text.trim().to_ascii_lowercase();
+        if low.is_empty() || low == "null" {
+            return 0;
+        }
+        let now = now_millis();
+        let day_ms: i64 = 24 * 3600 * 1000;
+        if low.contains("ngày mai") || low.contains("ngay mai") || low.contains("tomorrow") || low.contains("mai") {
+            return now + day_ms;
+        }
+        if low.contains("tuần sau") || low.contains("tuan sau") || low.contains("next week") {
+            return now + 7 * day_ms;
+        }
+        if low.contains("hôm nay") || low.contains("hom nay") || low.contains("today") || low.contains("chiều nay") || low.contains("tối nay") {
+            return now + 2 * 3600 * 1000;
+        }
+        // Nhận diện giờ kiểu "17:00", "9h30", "14h"
+        let bytes = low.as_bytes();
+        for i in 0..bytes.len() {
+            if bytes[i].is_ascii_digit() {
+                let mut j = i;
+                while j < bytes.len() && bytes[j].is_ascii_digit() {
+                    j += 1;
+                }
+                if j < bytes.len() && (bytes[j] == b':' || bytes[j] == b'h') {
+                    if let Ok(hour) = low[i..j].parse::<i64>() {
+                        if (0..=23).contains(&hour) {
+                            return now + 3 * 3600 * 1000;
+                        }
+                    }
+                }
+            }
+        }
+        0
+    }
+
+    /// Tìm UID Zalo tương ứng với tên người được giao việc (`who`) trong DB cục bộ.
+    fn resolve_assignee_uid(&self, thread_id: &str, who: &str) -> Vec<String> {
+        let who_trim = who.trim();
+        let who_low = who_trim.to_lowercase();
+        let own_uid = self
+            .session_parts()
+            .ok()
+            .and_then(|p| p.ctx.uid)
+            .unwrap_or_default();
+        if who_trim.is_empty()
+            || who_low == "tôi"
+            || who_low == "toi"
+            || who_low == "mình"
+            || who_low == "me"
+            || who_low == "self"
+        {
+            return if own_uid.is_empty() {
+                Vec::new()
+            } else {
+                vec![own_uid]
+            };
+        }
+        // Tìm trong bảng `user_names` hoặc `conversations` theo khớp không phân biệt hoa thường.
+        let matched: Option<String> = self
+            .db
+            .with_bg_read(|conn| {
+                let pattern = format!("%{who_low}%");
+                conn.query_row(
+                    "SELECT uid FROM user_names WHERE lower(name) LIKE ?1 LIMIT 1",
+                    rusqlite::params![pattern],
+                    |r| r.get::<_, String>(0),
+                )
+                .ok()
+                .or_else(|| {
+                    conn.query_row(
+                        "SELECT id FROM conversations WHERE conv_type != 'group' AND lower(name) LIKE ?1 LIMIT 1",
+                        rusqlite::params![pattern],
+                        |r| r.get::<_, String>(0),
+                    )
+                    .ok()
+                })
+            })
+            .ok()
+            .flatten();
+        if let Some(uid) = matched.filter(|u| !u.is_empty()) {
+            return vec![uid];
+        }
+        // Fallback: nếu là chat 1:1 và người được giao không phải "Tôi", gán cho đối phương.
+        if !thread_id.is_empty() && !self.is_group(thread_id) {
+            return vec![thread_id.to_string()];
+        }
+        if own_uid.is_empty() {
+            Vec::new()
+        } else {
+            vec![own_uid]
+        }
+    }
+
+    /// Phương án A: Đồng bộ cam kết/công việc bóc tách từ luồng chat vào **Zalo To-Do** (`todo_create`).
+    /// Nếu tài khoản đã chuyển sang `task.chat.zalo.me` (Zalo trả `-69` → rơi về `local_todos`),
+    /// tự động tạo thêm **Nhắc hẹn thật trong đoạn chat/nhóm Zalo (`reminder_create`)** để người
+    /// được giao nhận thông báo ngay trên Zalo, đồng thời chống tạo trùng lặp.
+    pub async fn sync_commitment_to_zalo_task(
+        &self,
+        thread_id: &str,
+        who: &str,
+        what: &str,
+        due_text: Option<&str>,
+    ) -> Result<Value, String> {
+        let what_clean = what.trim();
+        if what_clean.is_empty() {
+            return Err("Nội dung công việc đang trống".into());
+        }
+        let who_clean = who.trim();
+        let due_clean = due_text
+            .map(str::trim)
+            .filter(|d| !d.is_empty() && !d.eq_ignore_ascii_case("null"));
+        let content = match (who_clean.is_empty(), due_clean) {
+            (false, Some(d)) => format!("{who_clean}: {what_clean} ({d})"),
+            (false, None) => format!("{who_clean}: {what_clean}"),
+            (true, Some(d)) => format!("{what_clean} ({d})"),
+            (true, None) => what_clean.to_string(),
+        };
+
+        // Chống trùng lặp với các việc chưa xong trong `local_todos`.
+        let norm_new = content.to_lowercase();
+        let dup_exists = self.db.todo_list_local().iter().any(|item| {
+            let done = item["status"].as_i64().unwrap_or(0) == 2;
+            let same_tid = item["threadId"].as_str().unwrap_or("") == thread_id;
+            let same_txt = item["content"]
+                .as_str()
+                .map(|s| s.trim().to_lowercase() == norm_new)
+                .unwrap_or(false);
+            !done && same_tid && same_txt
+        });
+        if dup_exists {
+            return Ok(json!({
+                "synced": true,
+                "mode": "duplicate_skipped",
+                "content": content,
+            }));
+        }
+
+        let due_ms = due_clean.map(Self::parse_vietnamese_due_ms).unwrap_or(0);
+        let assignees = self.resolve_assignee_uid(thread_id, who_clean);
+        let todo_res = self
+            .todo_create(&content, &assignees, due_ms, Some(thread_id))
+            .await?;
+
+        let fell_back_local = todo_res
+            .get("id")
+            .and_then(Value::as_str)
+            .map(|id| id.starts_with("local-"))
+            .unwrap_or(false)
+            || todo_res.get("local").and_then(Value::as_bool).unwrap_or(false);
+
+        if !fell_back_local {
+            return Ok(json!({
+                "synced": true,
+                "mode": "zalo_todo",
+                "content": content,
+                "assignees": assignees,
+                "due_ms": due_ms,
+                "todo": todo_res,
+            }));
+        }
+
+        // Tài khoản Zalo bị `-69` trên board-wpa → tạo Nhắc hẹn thật ngay trong chat/nhóm Zalo!
+        let mut reminder_created = false;
+        if !thread_id.trim().is_empty() {
+            let rem_start = if due_ms > 0 {
+                due_ms
+            } else {
+                now_millis() + 60 * 60 * 1000
+            };
+            let rem_title = format!("[Giao việc] {content}");
+            if self
+                .reminder_create(thread_id, &rem_title, rem_start, "⏰")
+                .await
+                .is_ok()
+            {
+                reminder_created = true;
+            }
+        }
+
+        Ok(json!({
+            "synced": true,
+            "mode": if reminder_created { "zalo_reminder_and_local" } else { "local_only" },
+            "content": content,
+            "assignees": assignees,
+            "due_ms": due_ms,
+            "todo": todo_res,
+        }))
+    }
+
     /// Đổi trạng thái công việc (`GET /api/board/personal/todo/status`: 0 = đang làm, 2 = hoàn thành).
     pub async fn todo_update_status(&self, id: &str, done: bool) -> Result<Value, String> {
         if id.starts_with("local-") {

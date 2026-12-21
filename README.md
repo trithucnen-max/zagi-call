@@ -1,42 +1,39 @@
-# Zagi Call (`v2.0.2`) — Basancorp
+# Zagi Call (`v2.0.3`) — Basancorp
 
 > **Ứng dụng Zalo máy tính & Trí tuệ Quan hệ AI viết thuần Rust + GPUI.**  
 > Không Electron · Không WebView · Giao diện 120Hz chuẩn Apple HIG · Bảo mật SQLCipher AES-256 tại chỗ cho **macOS · Windows · Linux**.  
 > **Bản quyền thuộc Basancorp** · Giấy phép mã nguồn mở **GPL-3.0-only**.
 
-[**Trang giới thiệu (Landing Page)**](https://trithucnen-max.github.io/zagi-call/) · [**Tải bản v2.0.2**](https://github.com/trithucnen-max/zagi-call/releases/tag/v2.0.2) · [**Hướng dẫn MCP (20 Tools)**](./docs/MCP_GUIDE.md) · [**AI Agent Skill**](./skills/zagi-call/SKILL.md) · [**Hướng dẫn sử dụng**](./docs/USER_GUIDE.md)
+[**Trang giới thiệu (Landing Page)**](https://trithucnen-max.github.io/zagi-call/) · [**Tải bản v2.0.3**](https://github.com/trithucnen-max/zagi-call/releases/tag/v2.0.3) · [**Hướng dẫn MCP (20 Tools)**](./docs/MCP_GUIDE.md) · [**AI Agent Skill**](./skills/zagi-call/SKILL.md) · [**Hướng dẫn sử dụng**](./docs/USER_GUIDE.md)
 
 ---
 
-## Tải về v2.0.2 (Cài đặt ngay)
+## Tải về v2.0.3 (Cài đặt ngay)
 
-Tất cả gói cài đặt chính thức đều được phát hành tại [**GitHub Releases v2.0.2**](https://github.com/trithucnen-max/zagi-call/releases/tag/v2.0.2):
+Tất cả gói cài đặt chính thức đều được phát hành tại [**GitHub Releases v2.0.3**](https://github.com/trithucnen-max/zagi-call/releases/tag/v2.0.3):
 
-| Hệ điều hành | Kiến trúc / GPU | Liên kết tải trực tiếp (`v2.0.2`) | Ghi chú |
+| Hệ điều hành | Kiến trúc / GPU | Liên kết tải trực tiếp (`v2.0.3`) | Ghi chú |
 |---|---|---|---|
-| **macOS (Apple Silicon M1–M4)** | `arm64` · Metal GPUI | [**ZagiCall-2.0.2-macos-arm64-signed.zip**](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.2/ZagiCall-2.0.2-macos-arm64-signed.zip) (Khuyên dùng · Đã ký Basancorp)<br>[ZagiCall-macos-arm64.dmg](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.2/ZagiCall-macos-arm64.dmg) · [`.app.tar.gz`](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.2/ZagiCall-macos-arm64.app.tar.gz) | Kèm sẵn `zagi-call-mcp`, ký `Developer ID Application: BASAN CORPORATION` |
-| **macOS (Intel)** | `x86_64` · Metal GPUI | [**ZagiCall-macos-x64.dmg**](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.2/ZagiCall-macos-x64.dmg) · [`.app.tar.gz`](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.2/ZagiCall-macos-x64.app.tar.gz) | Hỗ trợ tự động cập nhật |
-| **Windows 10 / 11** | `x64` · DirectX GPUI | [**ZagiCall-Setup-x64.exe**](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.2/ZagiCall-Setup-x64.exe) | Bộ cài đặt Inno Setup, tích hợp sẵn FFmpeg |
-| **Linux (Universal)** | `x86_64` · Vulkan GPUI | [**Zagi.Call-2.0.2-x86_64.AppImage**](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.2/Zagi.Call-2.0.2-x86_64.AppImage) | Chạy ngay trên Wayland & X11, hỗ trợ tự động cập nhật |
-| **Linux (Ubuntu / Debian)** | `amd64` · Vulkan GPUI | [**zagi-call_2.0.2_amd64.deb**](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.2/zagi-call_2.0.2_amd64.deb) | `sudo apt install ./zagi-call_2.0.2_amd64.deb` |
-| **Linux (Fedora / RHEL)** | `x86_64` · Vulkan GPUI | [**zagi-call-2.0.2-1.fc42.x86_64.rpm**](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.2/zagi-call-2.0.2-1.fc42.x86_64.rpm) | `sudo dnf install ./zagi-call-2.0.2-1.fc42.x86_64.rpm` |
+| **macOS (Apple Silicon M1–M4)** | `arm64` · Metal GPUI | [**ZagiCall-2.0.3-macos-arm64-signed.zip**](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.3/ZagiCall-2.0.3-macos-arm64-signed.zip) (Khuyên dùng · Đã ký Basancorp)<br>[ZagiCall-macos-arm64.dmg](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.3/ZagiCall-macos-arm64.dmg) · [`.app.tar.gz`](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.3/ZagiCall-macos-arm64.app.tar.gz) | Kèm sẵn `zagi-call-mcp`, ký `Developer ID Application: BASAN CORPORATION` |
+| **macOS (Intel)** | `x86_64` · Metal GPUI | [**ZagiCall-macos-x64.dmg**](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.3/ZagiCall-macos-x64.dmg) · [`.app.tar.gz`](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.3/ZagiCall-macos-x64.app.tar.gz) | Hỗ trợ tự động cập nhật |
+| **Windows 10 / 11** | `x64` · DirectX GPUI | [**ZagiCall-Setup-x64.exe**](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.3/ZagiCall-Setup-x64.exe) | Bộ cài đặt Inno Setup, tích hợp sẵn FFmpeg |
+| **Linux (Universal)** | `x86_64` · Vulkan GPUI | [**Zagi.Call-2.0.3-x86_64.AppImage**](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.3/Zagi.Call-2.0.3-x86_64.AppImage) | Chạy ngay trên Wayland & X11, hỗ trợ tự động cập nhật |
+| **Linux (Ubuntu / Debian)** | `amd64` · Vulkan GPUI | [**zagi-call_2.0.3_amd64.deb**](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.3/zagi-call_2.0.3_amd64.deb) | `sudo apt install ./zagi-call_2.0.3_amd64.deb` |
+| **Linux (Fedora / RHEL)** | `x86_64` · Vulkan GPUI | [**zagi-call-2.0.3-1.fc42.x86_64.rpm**](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.3/zagi-call-2.0.3-1.fc42.x86_64.rpm) | `sudo dnf install ./zagi-call-2.0.3-1.fc42.x86_64.rpm` |
 
-> **Kiểm tra toàn vẹn tệp:** [SHA256SUMS.txt](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.2/SHA256SUMS.txt) · [latest.json](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.2/latest.json)
+> **Kiểm tra toàn vẹn tệp:** [SHA256SUMS.txt](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.3/SHA256SUMS.txt) · [latest.json](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.3/latest.json)
 
 ---
 
-## Có gì mới ở v2.0.2?
+## Có gì mới ở v2.0.3?
 
-- **Sửa triệt để Camera & Chia sẻ màn hình trên macOS:**
-  - Khắc phục lỗi khung hình xám 952 byte do timebase 1 MHz của `AVFoundation` với `libx264` — hiển thị rõ nét cả camera và chia sẻ màn hình `1280px @15fps`.
-  - Hỗ trợ chuyển nóng toàn bộ camera (FaceTime HD, Continuity Camera iPhone, Desk View) ngay trong cuộc gọi.
-  - Chủ động bật hộp thoại xin quyền **Ghi màn hình (Screen Recording)** của macOS (`CGRequestScreenCaptureAccess` + `NSScreenCaptureUsageDescription`).
-- **Tự động ghi âm cuộc gọi liên tục (Auto-Record):**
-  - Bật/tắt nhanh ngay tại **Tab `🎙 Ghi âm` (`⌘2`)** hoặc **Thiết lập → Âm thanh**.
-  - Tự động ghi âm WAV 16 kHz mono chống vọng (có Echo Gate `-28 dB` & Soft-knee Limiter) ngay khi cuộc gọi 1:1 hoặc nhóm kết nối, lưu theo quy tắc `<Tên zalo>_<YYYY-MM-DD>_<HH>_<MM>_<SS>.wav` vào `~/Documents/ZagiCall Recordings`.
-- **MCP Server nâng cấp lên 20 công cụ + 4 Resources & AI Agent Skill:**
-  - Bổ sung quản lý file ghi âm, bật/tắt tự động ghi âm, chuyển đổi camera/mic/loa, hỏi đáp AI (`zagi_call_ask_ai`), quản lý AI provider và hồ sơ 360° (`zagi_call_thread_details`).
-  - Đóng gói sẵn [skills/zagi-call/SKILL.md](./skills/zagi-call/SKILL.md) giúp Antigravity, Claude Code và các AI Agent vận hành Zagi Call chính xác ngay lập tức.
+- **Sửa triệt để Micro trên Windows (WASAPI) & Khử tiếng lạo xạo ghi âm trên mọi nền tảng (macOS / Windows / Linux):**
+  - Thêm bộ **Soft AGC** (+12 dB khi phát hiện giọng nói), hạ ngưỡng noise gate xuống `-55 dBFS`, tự động chọn kênh tín hiệu mạnh nhất (chống triệt tiêu pha / giảm nửa âm lượng trên micro stereo & USB Windows), và tự động fallback sang micro vật lý khả dụng.
+  - Thêm bộ lọc **Anti-aliasing LPF 2 tầng** trước khi downsample `48 kHz → 16 kHz`, **per-sample gain ramping** triệt tiêu tiếng tách ở biên khung 20 ms, và bộ ghi âm chống lạo xạo (**crossfade 32 mẫu** khi tràn đệm + **exponential decay** khi hụt đệm) đồng bộ trên cả Linux, Windows và macOS.
+- **Tự động giao việc từ luồng chat AI lên Zalo Task & Nhắc hẹn:**
+  - Bật công tắc **"Tự động gán việc từ chat vào Task Zalo"** trong Tab `✦ Tổng quan AI` (`⌘2`) hoặc bấm **⚡ Giao tất cả lên Zalo** / **→ Giao việc Zalo** trên từng đầu việc AI bóc tách.
+  - Tự động đẩy lên **Zalo To-Do (`todo_create`)**; nếu tài khoản đã chuyển sang `task.chat.zalo.me` (`-69`), tự động tạo **Nhắc hẹn thật trong đoạn chat/nhóm Zalo (`reminder_create`)** kèm lưu đồng bộ không trùng lặp vào Tab Công việc (`⌘4`).
+- **MCP Server nâng cấp lên 21 công cụ** (bổ sung `zagi_call_auto_sync_tasks`).
 
 ---
 

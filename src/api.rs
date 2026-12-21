@@ -7949,6 +7949,31 @@ pub fn ai_promote_commitment_to_todo(thread_id: &str, content: &str, due_ms: i64
     zalo_app::ai::store::promote_commitment_to_todo(&core().db, thread_id, content, due_ms)
 }
 
+pub fn ai_auto_sync_tasks() -> bool {
+    core()
+        .db
+        .setting("ai_auto_sync_tasks")
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false)
+}
+
+pub fn ai_set_auto_sync_tasks(enabled: bool) {
+    core()
+        .db
+        .set_setting("ai_auto_sync_tasks", if enabled { "1" } else { "0" });
+}
+
+pub async fn ai_sync_commitment_to_zalo_task(
+    thread_id: String,
+    who: String,
+    what: String,
+    due: Option<String>,
+) -> Result<Value, String> {
+    core()
+        .sync_commitment_to_zalo_task(&thread_id, &who, &what, due.as_deref())
+        .await
+}
+
 pub fn ai_get_person_note(uid: &str) -> Option<zalo_app::ai::store::StoredPersonNote> {
     zalo_app::ai::store::get_person_note(&core().db, uid).ok().flatten()
 }
