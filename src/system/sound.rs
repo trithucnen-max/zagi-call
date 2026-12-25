@@ -782,6 +782,22 @@ pub fn resolve_ringtone_sound(dir: &Path, cfg: &ShellSettings) -> Option<PathBuf
 
 /// Bắt đầu đổ chuông lặp lại khi có cuộc gọi đến (tự dừng khi gọi `stop_ringtone_loop`).
 pub fn start_ringtone_loop() {
+    start_ring_loop(resolve_ringtone_sound);
+}
+
+pub fn start_ringback_loop() {
+    start_ring_loop(resolve_ringback_sound);
+}
+
+fn resolve_ringback_sound(dir: &Path, cfg: &ShellSettings) -> Option<PathBuf> {
+    let waiting = dir.join("ringtone-waiting.mp3");
+    if waiting.is_file() {
+        return Some(waiting);
+    }
+    resolve_ringtone_sound(dir, cfg)
+}
+
+fn start_ring_loop(resolve: fn(&Path, &ShellSettings) -> Option<PathBuf>) {
     use std::sync::atomic::Ordering;
     let cfg = window_state::settings();
     if !cfg.sound {
@@ -791,7 +807,7 @@ pub fn start_ringtone_loop() {
         return; // đã đang đổ chuông
     }
     let dir = sounds_dir();
-    let Some(file) = resolve_ringtone_sound(&dir, &cfg) else {
+    let Some(file) = resolve(&dir, &cfg) else {
         RING_ACTIVE.store(false, Ordering::SeqCst);
         return;
     };

@@ -2795,6 +2795,7 @@ async fn media_loop(
     };
     let audio_muted = audio.muted_flag();
     audio_muted.store(muted.load(Ordering::Relaxed), Ordering::Relaxed);
+    let device_health = audio.device_health();
     let captured = audio.take_captured().ok_or("không mở được micro")?;
     let sent = Arc::new(AtomicU64::new(0));
     let recvd = Arc::new(AtomicU64::new(0));
@@ -3085,12 +3086,16 @@ async fn media_loop(
                     last_peer_rx = cur_rx;
                     silent_secs = 0;
                 }
+                for device in device_health.take_failures() {
+                    log(&core, format!("audio device failed: {device}"));
+                    core.emit("call-audio-device", json!({"device": device}));
+                }
                 let secs = started.elapsed().as_secs();
                 if secs % 5 == 0 {
                     log(
                         &core,
                         format!(
-                            "media {}s sent={} recv={} peer_rx={} vid_rx={}/{}/{} p2p={:?} {} {}",
+                            "media {}s sent={} recv={} peer_rx={} vid_rx={}/{}/{} p2p={:?} {} {} {}",
                             secs,
                             sent.load(Ordering::Relaxed),
                             recvd.load(Ordering::Relaxed),
@@ -3101,6 +3106,7 @@ async fn media_loop(
                             relay.p2p_peer(),
                             relay.rx_kind_summary(),
                             transport.rx_diag_summary(),
+                            audio.playback_summary(),
                         ),
                     );
                 }

@@ -10,7 +10,7 @@ exclude = [
 
 [package]
 name = "zagi-call"
-version = "2.0.3"
+version = "2.0.4"
 edition = "2021"
 description = "Zagi Call - native desktop client for Zalo by Basancorp"
 license = "GPL-3.0-only"

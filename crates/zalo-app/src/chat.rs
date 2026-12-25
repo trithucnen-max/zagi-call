@@ -3290,7 +3290,6 @@ impl AppCore {
             &json!({
                 "actionType": if pinned { 1 } else { 2 },
                 "conversations": [format!("{prefix}{thread_id}")],
-                "tab": 1,
             }),
             Some(&parts.cookies),
         )

@@ -770,6 +770,9 @@ impl AppCore {
             req = req.header("Cookie", cookie_hdr);
         }
         let mut resp = req.send().await.map_err(|e| e.to_string())?;
+        if matches!(resp.status().as_u16(), 404 | 410) {
+            return Err("Tệp không còn trên máy chủ Zalo (đã hết hạn hoặc bị xoá), không thể tải về".into());
+        }
         if !resp.status().is_success() {
             return Err(format!("tải media: HTTP {}", resp.status()));
         }
@@ -2302,8 +2305,21 @@ pub fn sanitize_download_name(name: &str, url_path: &str) -> String {
         return String::new();
     }
     const MAX: usize = 120;
-    let cut: String = base.chars().take(MAX).collect();
-    cut.trim_matches('.').to_string()
+    if base.chars().count() <= MAX {
+        return base.trim_matches('.').to_string();
+    }
+    let (stem, ext) = match base.rsplit_once('.') {
+        Some((s, e))
+            if !s.is_empty()
+                && (1..=8).contains(&e.len())
+                && e.chars().all(|c| c.is_ascii_alphanumeric()) =>
+        {
+            (s, format!(".{e}"))
+        }
+        _ => (base.as_str(), String::new()),
+    };
+    let cut: String = stem.chars().take(MAX - ext.len()).collect();
+    format!("{}{ext}", cut.trim_matches('.'))
 }
 
 /// Đọc body HTTP theo từng chunk, dừng và báo lỗi ngay khi vượt `limit` byte

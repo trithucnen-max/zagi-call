@@ -1,31 +1,31 @@
-# Zagi Call (`v2.0.3`) — Basancorp
+# Zagi Call (`v2.0.4`) — Basancorp
 
 > **Ứng dụng Zalo máy tính & Trí tuệ Quan hệ AI viết thuần Rust + GPUI.**  
 > Không Electron · Không WebView · Giao diện 120Hz chuẩn Apple HIG · Bảo mật SQLCipher AES-256 tại chỗ cho **macOS · Windows · Linux**.  
 > **Bản quyền thuộc Basancorp** · Giấy phép mã nguồn mở **GPL-3.0-only**.
 
-[**Trang giới thiệu (Landing Page)**](https://trithucnen-max.github.io/zagi-call/) · [**Tải bản v2.0.3**](https://github.com/trithucnen-max/zagi-call/releases/tag/v2.0.3) · [**Hướng dẫn MCP (20 Tools)**](./docs/MCP_GUIDE.md) · [**AI Agent Skill**](./skills/zagi-call/SKILL.md) · [**Hướng dẫn sử dụng**](./docs/USER_GUIDE.md)
+[**Trang giới thiệu (Landing Page)**](https://trithucnen-max.github.io/zagi-call/) · [**Tải bản v2.0.4**](https://github.com/trithucnen-max/zagi-call/releases/tag/v2.0.4) · [**Hướng dẫn MCP (20 Tools)**](./docs/MCP_GUIDE.md) · [**AI Agent Skill**](./skills/zagi-call/SKILL.md) · [**Hướng dẫn sử dụng**](./docs/USER_GUIDE.md)
 
 ---
 
-## Tải về v2.0.3 (Cài đặt ngay)
+## Tải về v2.0.4 (Cài đặt ngay)
 
-Tất cả gói cài đặt chính thức đều được phát hành tại [**GitHub Releases v2.0.3**](https://github.com/trithucnen-max/zagi-call/releases/tag/v2.0.3):
+Tất cả gói cài đặt chính thức đều được phát hành tại [**GitHub Releases v2.0.4**](https://github.com/trithucnen-max/zagi-call/releases/tag/v2.0.4):
 
-| Hệ điều hành | Kiến trúc / GPU | Liên kết tải trực tiếp (`v2.0.3`) | Ghi chú |
+| Hệ điều hành | Kiến trúc / GPU | Liên kết tải trực tiếp (`v2.0.4`) | Ghi chú |
 |---|---|---|---|
-| **macOS (Apple Silicon M1–M4)** | `arm64` · Metal GPUI | [**ZagiCall-2.0.3-macos-arm64-signed.zip**](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.3/ZagiCall-2.0.3-macos-arm64-signed.zip) (Khuyên dùng · Đã ký Basancorp)<br>[ZagiCall-macos-arm64.dmg](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.3/ZagiCall-macos-arm64.dmg) · [`.app.tar.gz`](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.3/ZagiCall-macos-arm64.app.tar.gz) | Kèm sẵn `zagi-call-mcp`, ký `Developer ID Application: BASAN CORPORATION` |
-| **macOS (Intel)** | `x86_64` · Metal GPUI | [**ZagiCall-macos-x64.dmg**](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.3/ZagiCall-macos-x64.dmg) · [`.app.tar.gz`](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.3/ZagiCall-macos-x64.app.tar.gz) | Hỗ trợ tự động cập nhật |
-| **Windows 10 / 11** | `x64` · DirectX GPUI | [**ZagiCall-Setup-x64.exe**](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.3/ZagiCall-Setup-x64.exe) | Bộ cài đặt Inno Setup, tích hợp sẵn FFmpeg |
-| **Linux (Universal)** | `x86_64` · Vulkan GPUI | [**Zagi.Call-2.0.3-x86_64.AppImage**](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.3/Zagi.Call-2.0.3-x86_64.AppImage) | Chạy ngay trên Wayland & X11, hỗ trợ tự động cập nhật |
-| **Linux (Ubuntu / Debian)** | `amd64` · Vulkan GPUI | [**zagi-call_2.0.3_amd64.deb**](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.3/zagi-call_2.0.3_amd64.deb) | `sudo apt install ./zagi-call_2.0.3_amd64.deb` |
-| **Linux (Fedora / RHEL)** | `x86_64` · Vulkan GPUI | [**zagi-call-2.0.3-1.fc42.x86_64.rpm**](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.3/zagi-call-2.0.3-1.fc42.x86_64.rpm) | `sudo dnf install ./zagi-call-2.0.3-1.fc42.x86_64.rpm` |
+| **macOS (Apple Silicon M1–M4)** | `arm64` · Metal GPUI | [**ZagiCall-2.0.4-macos-arm64-signed.zip**](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.4/ZagiCall-2.0.4-macos-arm64-signed.zip) (Khuyên dùng · Đã ký Basancorp)<br>[ZagiCall-macos-arm64.dmg](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.4/ZagiCall-macos-arm64.dmg) · [`.app.tar.gz`](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.4/ZagiCall-macos-arm64.app.tar.gz) | Kèm sẵn `zagi-call-mcp`, ký `Developer ID Application: BASAN CORPORATION` |
+| **macOS (Intel)** | `x86_64` · Metal GPUI | [**ZagiCall-macos-x64.dmg**](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.4/ZagiCall-macos-x64.dmg) · [`.app.tar.gz`](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.4/ZagiCall-macos-x64.app.tar.gz) | Hỗ trợ tự động cập nhật |
+| **Windows 10 / 11** | `x64` · DirectX GPUI | [**ZagiCall-Setup-x64.exe**](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.4/ZagiCall-Setup-x64.exe) | Bộ cài đặt Inno Setup, tích hợp sẵn FFmpeg |
+| **Linux (Universal)** | `x86_64` · Vulkan GPUI | [**Zagi.Call-2.0.4-x86_64.AppImage**](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.4/Zagi.Call-2.0.4-x86_64.AppImage) | Chạy ngay trên Wayland & X11, hỗ trợ tự động cập nhật |
+| **Linux (Ubuntu / Debian)** | `amd64` · Vulkan GPUI | [**zagi-call_2.0.4_amd64.deb**](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.4/zagi-call_2.0.4_amd64.deb) | `sudo apt install ./zagi-call_2.0.4_amd64.deb` |
+| **Linux (Fedora / RHEL)** | `x86_64` · Vulkan GPUI | [**zagi-call-2.0.4-1.fc42.x86_64.rpm**](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.4/zagi-call-2.0.4-1.fc42.x86_64.rpm) | `sudo dnf install ./zagi-call-2.0.4-1.fc42.x86_64.rpm` |
 
-> **Kiểm tra toàn vẹn tệp:** [SHA256SUMS.txt](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.3/SHA256SUMS.txt) · [latest.json](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.3/latest.json)
+> **Kiểm tra toàn vẹn tệp:** [SHA256SUMS.txt](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.4/SHA256SUMS.txt) · [latest.json](https://github.com/trithucnen-max/zagi-call/releases/download/v2.0.4/latest.json)
 
 ---
 
-## Có gì mới ở v2.0.3?
+## Có gì mới ở v2.0.4?
 
 - **Sửa triệt để Micro trên Windows (WASAPI) & Khử tiếng lạo xạo ghi âm trên mọi nền tảng (macOS / Windows / Linux):**
   - Thêm bộ **Soft AGC** (+12 dB khi phát hiện giọng nói), hạ ngưỡng noise gate xuống `-55 dBFS`, tự động chọn kênh tín hiệu mạnh nhất (chống triệt tiêu pha / giảm nửa âm lượng trên micro stereo & USB Windows), và tự động fallback sang micro vật lý khả dụng.
