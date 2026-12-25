@@ -13,6 +13,8 @@ use std::thread;
 use std::time::{Duration, Instant};
 use thiserror::Error;
 
+#[cfg(not(target_os = "linux"))]
+use crate::aec::{AcousticEchoCanceller, FarEndRef};
 use crate::denoise::NoiseSuppressor;
 use crate::resample::StreamingResampler;
 
@@ -1133,6 +1135,8 @@ impl AudioEngine {
         let health = Arc::new(DeviceHealth::new());
         let play_child = Arc::new(Mutex::new(None));
         let stats = Arc::new(PlaybackStats::default());
+        #[cfg(not(target_os = "linux"))]
+        let far_ref = Arc::new(FarEndRef::new());
 
         // Capture: ffmpeg PCM 16k mono -> Opus (khi muted = true: mã hoá PCM im lặng `[0i16; 320]`
         // đúng chuẩn `autoSendMuteAudio` của ZaloCall để duy trì 50 pkt/s, tránh báo "Kết nối chập chờn").
@@ -1146,12 +1150,16 @@ impl AudioEngine {
             let input_dev = input_dev.clone();
             let cap_reload = cap_reload.clone();
             let tx = tx.clone();
+            #[cfg(not(target_os = "linux"))]
+            let far_ref_cap = far_ref.clone();
             thread::spawn(move || {
                 let mut enc = match OpusEncoder::new() {
                     Ok(e) => e,
                     Err(_) => return,
                 };
                 let mut denoiser = NoiseSuppressor::new();
+                #[cfg(not(target_os = "linux"))]
+                let mut aec = AcousticEchoCanceller::new();
                 let silence = [0i16; FRAME_SAMPLES];
                 #[cfg(target_os = "linux")]
                 let mut fallback = PulseFallback::default();
@@ -1275,6 +1283,7 @@ impl AudioEngine {
                                 enc.encode(&silence)
                             } else {
                                 mic_stats.mic_in.fetch_max(frame_rms(&pcm) as u64, Ordering::Relaxed);
+                                aec.process(&mut pcm, &far_ref_cap);
                                 if noise_suppression_enabled() {
                                     denoiser.process(&mut pcm);
                                 }
@@ -1312,6 +1321,8 @@ impl AudioEngine {
             let output_dev = output_dev.clone();
             let play_reload = play_reload.clone();
             let stats = stats.clone();
+            #[cfg(not(target_os = "linux"))]
+            let far_ref_play = far_ref.clone();
             thread::spawn(move || {
                 const PEER_SSRC: u32 = 1;
                 let mut mixer = MultiStreamOpusMixer::new();
@@ -1395,6 +1406,8 @@ impl AudioEngine {
                     let far_pcm = frame.unwrap_or([0; FRAME_SAMPLES]);
                     if !speaker_off.load(Ordering::Relaxed) {
                         crate::recorder::push_far_pcm(&far_pcm);
+                        #[cfg(not(target_os = "linux"))]
+                        far_ref_play.push_frame(&far_pcm);
                         #[cfg(target_os = "linux")]
                         if let Some(stdin) = stdin_opt.as_mut() {
                             let mut bytes = [0u8; FRAME_SAMPLES * 2];
@@ -1422,6 +1435,9 @@ impl AudioEngine {
                                 sink_retry_ticks = 50;
                             }
                         }
+                    } else {
+                        #[cfg(not(target_os = "linux"))]
+                        far_ref_play.push_frame(&[0; FRAME_SAMPLES]);
                     }
 
                     pace(&mut next_tick, tick);
@@ -1891,6 +1907,8 @@ impl GroupAudioEngine {
         let cap_child = Arc::new(Mutex::new(None));
         let health = Arc::new(DeviceHealth::new());
         let play_child = Arc::new(Mutex::new(None));
+        #[cfg(not(target_os = "linux"))]
+        let far_ref = Arc::new(FarEndRef::new());
 
         // Luồng thu mic: Opus 16k mono 20 ms + phát hiện local active speaker theo RMS.
         {
@@ -1903,12 +1921,16 @@ impl GroupAudioEngine {
             let tx = tx.clone();
             let stx = stx.clone();
             let ltx = ltx.clone();
+            #[cfg(not(target_os = "linux"))]
+            let far_ref_cap = far_ref.clone();
             thread::spawn(move || {
                 let mut enc = match OpusEncoder::new() {
                     Ok(e) => e,
                     Err(_) => return,
                 };
                 let mut denoiser = NoiseSuppressor::new();
+                #[cfg(not(target_os = "linux"))]
+                let mut aec = AcousticEchoCanceller::new();
                 let silence = [0i16; FRAME_SAMPLES];
                 #[cfg(target_os = "linux")]
                 let mut fallback = PulseFallback::default();
@@ -2055,6 +2077,7 @@ impl GroupAudioEngine {
                                 crate::recorder::push_near_pcm(&silence);
                                 enc.encode(&silence)
                             } else {
+                                aec.process(&mut pcm, &far_ref_cap);
                                 if noise_suppression_enabled() {
                                     denoiser.process(&mut pcm);
                                 }
@@ -2199,6 +2222,8 @@ impl GroupAudioEngine {
                     let far_mixed = mixed_opt.unwrap_or([0; FRAME_SAMPLES]);
                     if !speaker_off.load(Ordering::Relaxed) {
                         crate::recorder::push_far_pcm(&far_mixed);
+                        #[cfg(not(target_os = "linux"))]
+                        far_ref.push_frame(&far_mixed);
                         #[cfg(target_os = "linux")]
                         {
                             let mut bytes = [0u8; FRAME_SAMPLES * 2];
@@ -2228,6 +2253,9 @@ impl GroupAudioEngine {
                                 sink_retry_ticks = 50;
                             }
                         }
+                    } else {
+                        #[cfg(not(target_os = "linux"))]
+                        far_ref.push_frame(&[0; FRAME_SAMPLES]);
                     }
 
                     if disconnected {
